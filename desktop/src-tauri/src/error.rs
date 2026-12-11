@@ -54,6 +54,13 @@ pub enum DesktopError {
     #[error("the route is not permitted: {0}")]
     RouteNotAllowed(String),
 
+    /// A value supplied by the webview is not valid for the operation.
+    ///
+    /// The message never repeats the offending value: it says what was wrong
+    /// with it, not what it was.
+    #[error("the requested value is not valid: {0}")]
+    InvalidArgument(String),
+
     /// The managed core engine process could not be started or stopped.
     #[error("the core engine process could not be managed: {0}")]
     Process(String),
@@ -74,6 +81,7 @@ impl DesktopError {
             Self::Core { code, .. } => code,
             Self::Decode(_) => "DESKTOP_BAD_RESPONSE",
             Self::RouteNotAllowed(_) => "DESKTOP_ROUTE_NOT_ALLOWED",
+            Self::InvalidArgument(_) => "DESKTOP_INVALID_ARGUMENT",
             Self::Process(_) => "DESKTOP_PROCESS_ERROR",
         }
     }
@@ -117,5 +125,12 @@ mod tests {
             message: "Not authenticated".to_string(),
         };
         assert_eq!(error.code(), "ERR_NOT_AUTHENTICATED");
+    }
+
+    #[test]
+    fn an_invalid_argument_reports_a_stable_code_without_the_value() {
+        let error = DesktopError::InvalidArgument("the cuisine name is not valid".to_string());
+        assert_eq!(error.code(), "DESKTOP_INVALID_ARGUMENT");
+        assert!(!error.message().contains("atlas.italian"));
     }
 }

@@ -8,7 +8,7 @@
 - Core documentation created ✓
 - Phase 0 research complete ✓
 - Phase 1 core engine: T101-T108 complete ✓
-- Phase 2 desktop: T201 complete, T202 next ✓
+- Phase 2 desktop: T201-T202 complete, T203 next ✓
 
 ### Completed Work
 - [x] Workspace directory inspection and initialization
@@ -17,7 +17,7 @@
 - [x] AGENTS.md created with permanent development instructions
 - [x] PROJECT_STATUS.md created with phase tracking
 - [x] ARCHITECTURE.md created with modular monolith design
-- [x] DECISIONS.md created with key architectural decisions recorded (D001-D037)
+- [x] DECISIONS.md created with key architectural decisions recorded (D001-D040)
 - [x] TASK_QUEUE.md created with prioritized task queue for all phases
 - [x] Initial commit pushed to GitHub origin master
 - [x] T001: Research Project NOMAD — evaluation complete
@@ -121,7 +121,7 @@
   - `desktop/src-tauri/` is a library-plus-binary crate: `atlas_desktop_lib` so the integration tests link it without the Windows subsystem entry point ✓
   - The Tauri window configuration sets a strict CSP, disables the asset protocol and points `frontendDist` at `../dist` ✓
   - The capabilities file grants `core:default` **only** — the webview has no permission to run a process, and the crate carries no `tauri-plugin-shell` dependency at all ✓
-  - Secure IPC: exactly eight Tauri commands (`core_health`, `pack_status`, `pack_cuisines`, `startup_verification`, `core_base_url`, `core_engine_start`, `core_engine_stop`); no command accepts a URL, path, route or shell fragment, and the Rust side holds the route allow-list ✓
+  - Secure IPC: exactly seven Tauri commands (`core_health`, `pack_status`, `pack_cuisines`, `startup_verification`, `core_base_url`, `core_engine_start`, `core_engine_stop`); no command accepts a URL, path, route or shell fragment, and the Rust side holds the route allow-list ✓ (the T201 records said "eight" but listed seven — the count was a miscount; T202 took the total to fourteen)
   - The core engine is spawned from Rust with `std::process::Command`: a fixed argument template (`-m uvicorn atlas.core.app:app --host 127.0.0.1 --port <port>`) assembled one argument per call, and an environment cleared with `env_clear()` and repopulated from two explicit allow-lists (D035) ✓
   - The base URL is loopback-only `http://` — `127.0.0.1`, `::1` or `localhost`; any other scheme, host, credential, query or fragment is refused before a connection is made, and `reqwest` is built with no TLS feature (D036) ✓
   - The API key is resolved in Rust from `ATLAS_DESKTOP_API_KEY` first and from the OS-native credential store second, wrapped in a `SecretString` whose `Debug`/`Display` are opaque, attached as `X-API-Key`, and never returned to the webview or logged (D034) ✓
@@ -134,8 +134,22 @@
   - The live contract against a running core engine is proven, not assumed: the authenticated read and the unauthenticated rejection both pass against a real engine ✓
   - CI gained a contract-drift job and a desktop job (lint, typecheck, Vitest, build, cargo fmt, cargo clippy, cargo test) on `windows-latest` and `macos-latest` ✓
   - 322 Python tests; 17 Vitest tests; 13 Rust tests — all green ✓
+- [x] T202: React + TypeScript UI Component Library — COMPLETE
+  - A reusable component library of twelve primitives under `desktop/src/components/` — `Button`, `Badge`, `Card`, `Spinner`, `EmptyState`, `ErrorState`, `SizeLabel`, `LicenceBadge`, `PackCard`, `PackGrid`, `ConfirmationDialog` and `CuisineToggle` — composed by every screen rather than repeated per screen ✓
+  - The style layer is built in-project: CSS custom properties for colour, spacing, radius, typography and elevation, declared once in `desktop/src/styles.css`; the roadmap's `@styleseed/tsconfig` is not published on npm, so no style dependency was adopted and no new dependency was added at all (D038) ✓
+  - Four screens behind a three-view shell — Overview, Discover packs and Settings — in `desktop/src/screens/` ✓
+  - `DiscoveryScreen` reads the real catalogue from `GET /api/v1/content-packs` with paging, sorting, state, cuisine and enabled-only filters, and `PackDetailScreen` reads one pack with its licence, attribution and sizes ✓
+  - `ConfirmationDialog` is the only path to a download: it shows the estimated size and the actual size, traps the focus, closes on Escape and carries an accessible name ✓
+  - The explicit user gate survives the UI: the confirm action chains `packConfirm(packId)` then `packInstall(packId)`, and the engine refuses the install unless the *requesting user* confirmed first — so driving the webview directly cannot skip the gate ✓
+  - `SettingsScreen` toggles the per-cuisine preference through `PUT /api/v1/content-packs/cuisines/{cuisine}`; the write is optimistic and rolls back when the engine refuses it ✓
+  - Seven new narrow Tauri commands (`pack_catalogue`, `pack_detail`, `pack_confirm`, `pack_defer`, `pack_install`, `pack_remove`, `pack_set_cuisine`) — fourteen in total; none accepts a URL, path, route or shell fragment, and the Rust route allow-list grew from four to eleven method-and-template pairs ✓
+  - Every catalogue query parameter — the sortable fields, the sort orders, the pack states and the page size — is checked against an allow-list in Rust before a request is built, and an invalid one is refused with `DESKTOP_INVALID_ARGUMENT` without echoing the value (D039) ✓
+  - A missing credential and an unavailable pack source are rendered as explicit states, not as silent failures: the key never crosses the IPC boundary (D034) and `ERR_PACK_SOURCE_UNAVAILABLE` gets its own actionable message (D026) ✓
+  - The screen state is derived from a request key rather than mirrored through an effect, so a stale response cannot overwrite a newer one; this is the seam T203 replaces with TanStack Query (D040) ✓
+  - The live contract against a running core engine is proven, not assumed: the catalogue read and the cuisine write both pass against a real engine ✓
+  - 322 Python tests; 49 Vitest tests; 21 Rust unit tests plus 4 live contract tests — all green ✓
 
-### Verification Snapshot (T201)
+### Verification Snapshot (T202)
 | Gate | Command | Result |
 |------|---------|--------|
 | Tests + coverage | `pytest --cov=atlas` | **322 passed**, 92.37% coverage (threshold 70%) |
@@ -146,17 +160,16 @@
 | Contract drift | `python packages/api-contracts/scripts/check_drift.py` | OpenAPI schema is up to date |
 | TS lint | `npm run lint` | All checks passed |
 | TS types | `npm run typecheck` | Success |
-| TS tests | `npm test` | 4 files, 17 tests passed |
-| Front-end build | `npm run build` | Succeeded |
+| TS tests | `npm test` | 9 files, 49 tests passed |
+| Front-end build | `npm run build` | Succeeded — CSS 13.65 kB (3.06 kB gzip), JS 250.42 kB (75.56 kB gzip) |
 | Rust format | `cargo fmt --check` | Clean |
 | Rust lint | `cargo clippy --all-targets -- -D warnings` | Clean |
-| Rust tests | `cargo test` | 13 tests passed |
-| Live contract | `cargo test --test core_client -- --ignored --nocapture` | 2 passed against a live engine |
+| Rust tests | `cargo test` | 21 unit tests passed, 4 live tests ignored |
+| Live contract | `cargo test --test core_client -- --ignored --nocapture` | 4 passed against a live engine |
 
 ### Blockers / Decisions Needing Review
-- None. No approval-required actions are outstanding for T101-T201.
+- None. No approval-required actions are outstanding for T101-T202.
 
 ### Next Steps (Phase 2)
-1. **T202 — React + TypeScript UI Component Library**: the pack discovery and browse UI, the download confirmation modal with the size display, the pack list with licence and attribution, and the settings page for content preferences. ROADMAP Phase 2 milestone M2
-2. **T203 — Offline-First State Management**: TanStack Query for the server state, a local cache that survives a restart, and the cache strategies the offline-first principle requires
-3. The Phase 2 milestones M3-M5 (the confirmation modal, the SHA-256 rollback surfaced in the UI and the rollback removing the corrupted pack) follow T202 and T203
+1. **T203 — Offline-First State Management**: TanStack Query for the server state, a local cache that survives a restart, and the cache strategies the offline-first principle requires. The T202 loaders are the seam — the components already take their data through props (D040)
+2. The Phase 2 milestones M3-M5 (the confirmation modal, the SHA-256 rollback surfaced in the UI and the rollback removing the corrupted pack) follow T202 and T203

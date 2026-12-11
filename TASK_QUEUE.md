@@ -249,7 +249,7 @@ Phase 2 tasks are ordered by dependency — each task builds on the previous.
 | Task | Title | Status |
 |------|-------|--------|
 | T201 | Tauri 2 Project Scaffold | COMPLETE |
-| T202 | React + TypeScript UI Component Library | PLANNED |
+| T202 | React + TypeScript UI Component Library | COMPLETE |
 | T203 | Offline-First State Management | PLANNED |
 
 ---
@@ -274,7 +274,27 @@ Phase 2 tasks are ordered by dependency — each task builds on the previous.
 
 ---
 
-### T202: React + TypeScript UI Component Library — PLANNED
+### T202: React + TypeScript UI Component Library — COMPLETE
+- **Description**: Deliver the desktop front end: a reusable component library, the content-pack discovery and browse screen, the download confirmation modal with the size display, the pack list with licence and attribution, and the settings page for the per-cuisine preferences. The screen is a thin view over the core engine — the business logic stays in Python, and the client reaches it through the narrow IPC boundary T201 established. Opens ROADMAP Phase 2 milestone M2.
+- **Dependencies**: T201 complete (the shell, the IPC boundary, the shared contract types); T107 and T108 complete (the catalogue, the confirmation gate, the lifecycle and the cuisine preferences are all available to the client)
+- **Acceptance Criteria**:
+  - The front end is React 19 + TypeScript with strict typing and the project formatting/lint rules ✓ (`npm run typecheck` and `npm run lint` clean; `npm test` → 9 files, 49 tests passed; `exactOptionalPropertyTypes` is on)
+  - A reusable component library exists and is used by the screens — not one-off markup duplicated per screen ✓ (12 primitives under `desktop/src/components/`: `Button`, `Badge`, `Card`, `Spinner`, `EmptyState`, `ErrorState`, `SizeLabel`, `LicenceBadge`, `PackCard`, `PackGrid`, `ConfirmationDialog`, `CuisineToggle`; every screen composes them and none repeats the markup)
+  - The content-pack discovery UI renders the real catalogue from the core engine ✓ (ROADMAP Phase 2 milestone M2 — `DiscoveryScreen` reads `GET /api/v1/content-packs` with paging, sorting, state, cuisine and enabled-only filters; the catalogue is proven against a live engine by `cargo test --test core_client -- --ignored --nocapture`)
+  - The download confirmation modal appears before any download and shows both the estimated size and the actual size once installed ✓ (ROADMAP Phase 2 milestone M3 — `ConfirmationDialog` shows `size_estimate` and `size_actual`; `SizeLabel` distinguishes the two)
+  - The explicit user gate is preserved: no download begins without a confirmed request, and the confirmation belongs to the requesting user ✓ (the dialog's confirm action chains `packConfirm(packId)` then `packInstall(packId)`; the engine refuses the install unless the requesting user confirmed first, so the UI gate cannot be skipped even if the webview is driven directly)
+  - The pack list shows the licence identifier and the attribution text ✓ (`LicenceBadge` renders the canonical identifier and the licence category; `PackCard` and `PackDetailScreen` render the attribution text where the pack requires it)
+  - The settings page toggles the per-cuisine preference through `PUT /content-packs/cuisines/{cuisine}` ✓ (`SettingsScreen` with `CuisineToggle`; the write is optimistic and rolls back when the engine refuses it)
+  - The IPC boundary stays narrow: the new commands accept no URL, path, route or shell fragment, and the route allow-list in Rust remains the only way to reach the engine ✓ (seven new named commands — `pack_catalogue`, `pack_detail`, `pack_confirm`, `pack_defer`, `pack_install`, `pack_remove`, `pack_set_cuisine` — and the route allow-list grew from four to eleven method-and-template pairs; every catalogue query parameter is checked against an allow-list in Rust before a request is built (D039), and an invalid one is refused with `DESKTOP_INVALID_ARGUMENT` without echoing the value)
+  - Accessibility: the modal traps focus, closes on Escape, the controls are keyboard reachable and the interactive elements have accessible names ✓ (the trap filters hidden ancestors rather than reading `offsetParent`, so it behaves identically in jsdom and a real browser; the dialog carries an accessible name and a description, and the tests assert the trap, the Escape handling and the accessible name)
+  - Every quality gate green: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`; the Python gates stay green and the test count does not drop below 322 ✓ (322 Python tests at 92.37% coverage, 49 Vitest tests, 21 Rust unit tests plus 4 live contract tests, all green)
+  - No new paid service, no large binary asset and no credential committed ✓ (no new dependency at all — the style token layer is built in-project because `@styleseed/tsconfig` is not published on npm (D038); the API key still never crosses the IPC boundary)
+- **Owner**: Lead Architect / Frontend Engineer
+- **Status**: COMPLETE
+- **Tags**: react, typescript, component-library, content-packs, discovery, confirmation-gate, accessibility, settings, ipc-security
+
+---
+
 ### T203: Offline-First State Management — PLANNED
 
 ## Phase 3: Android (Kotlin + Jetpack Compose) (Planned)
@@ -329,4 +349,4 @@ Phase 2 tasks are ordered by dependency — each task builds on the previous.
   (D035). The roadmap's Phase 2 dependency list is therefore aspirational on this point.
 
 ---
-*Task queue is authoritative. Phase 0 complete — Phase 1 T101-T108 complete, Phase 2 T201 complete, T202 next.*
+*Task queue is authoritative. Phase 0 complete — Phase 1 T101-T108 complete, Phase 2 T201-T202 complete, T203 next.*

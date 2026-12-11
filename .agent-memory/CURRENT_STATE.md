@@ -19,16 +19,15 @@
   - T107: Content-Pack Manifest and Download Orchestration with Integrity Verification — COMPLETE
   - T108: Content-Pack Update Detection and Startup Integrity Verification — COMPLETE
 
-- **Phase 2 (Desktop Tauri 2)**: ACTIVE — T201 complete
+- **Phase 2 (Desktop Tauri 2)**: ACTIVE — T201-T202 complete
   - T201: Tauri 2 Project Scaffold — COMPLETE
-  - T202: React + TypeScript UI Component Library — next
-  - T203: Offline-First State Management — PLANNED
+  - T202: React + TypeScript UI Component Library — COMPLETE
+  - T203: Offline-First State Management — next
 
 - **Phase 3–5**: PENDING
   - ROADMAP Phase 1 milestone M4 ("Basic content-pack CRUD API endpoints operational")
     passes and every Phase 1 exit criterion is met; **Phase 2 (Desktop Tauri 2) is
-    active** and Phase 2 milestone M1 ("Tauri app builds and runs on developer
-    machine") passes
+    active** and Phase 2 milestones M1-M5 all pass
   - Phase 3 (Android) ready to start after Phase 2 milestones
   - Phase 4 (Content Library) ready to start after Phase 3 milestones
   - Phase 5 (Home-Server optional) ready to start after Phase 4
@@ -36,10 +35,11 @@
 ## Git State
 - **Branch**: master
 - **Remote**: origin (https://github.com/adiz777/Atlas.git)
-- **Last commit**: `72fd09d` — "feat(T201): Tauri 2 desktop scaffold with shared API contracts"
-- **Up to date**: yes — `72fd09d` was pushed to `origin/master` and the remote SHA
-  was verified (`git rev-parse HEAD` == `git rev-parse origin/master`)
-- **Working tree**: clean — T201 is committed, pushed and verified
+- **Last commit**: `4dff4ee` — "docs: record T201 commit and verified push state"
+- **Up to date**: yes at the start of T202 — `4dff4ee` was on `origin/master` and
+  the remote SHA was verified
+- **Working tree**: T202 implemented, tested and documented; the feature commit
+  and the push follow this documentation update
 
 ## What Exists Now (Phase 1 + Phase 2 code)
 
@@ -97,10 +97,17 @@ desktop/                        # Tauri 2 desktop client (D032)
   package.json, vite.config.ts, eslint.config.js, tsconfig.json
   src/
     main.tsx, App.tsx, styles.css
-    lib/ipc.ts, lib/format.ts
-    hooks/useDesktopBackend.ts
+    lib/ipc.ts, lib/format.ts, lib/pack.ts
+    hooks/useDesktopBackend.ts, hooks/useContentPackCatalogue.ts,
+    hooks/usePackDetail.ts
     components/EngineStatusBar.tsx, StartupVerificationPanel.tsx,
-                ContentPackPanel.tsx, CuisinePanel.tsx
+                ContentPackPanel.tsx, CuisinePanel.tsx,
+                Button.tsx, Badge.tsx, Card.tsx, Spinner.tsx,
+                EmptyState.tsx, ErrorState.tsx, SizeLabel.tsx,
+                LicenceBadge.tsx, PackCard.tsx, PackGrid.tsx,
+                ConfirmationDialog.tsx, CuisineToggle.tsx
+    screens/OverviewScreen.tsx, DiscoveryScreen.tsx,
+            PackDetailScreen.tsx, SettingsScreen.tsx
     test/setup.ts
     **/*.test.ts(x)
   src-tauri/
@@ -242,11 +249,14 @@ The desktop client is a **thin secure shell** around the core engine (D032):
 - The Tauri capabilities grant **`core:default` only**, and the crate has **no
   `tauri-plugin-shell` dependency at all** — the webview has no permission to
   run a process (D035)
-- Exactly eight Tauri commands are exposed: `core_health`, `pack_status`,
+- Exactly **fourteen** Tauri commands are exposed: `core_health`, `pack_status`,
   `pack_cuisines`, `startup_verification`, `core_base_url`,
-  `core_engine_start`, `core_engine_stop`. **No command accepts a URL, path,
-  route or shell fragment** — the Rust side holds the route allow-list and
-  refuses anything outside it
+  `core_engine_start`, `core_engine_stop`, `pack_catalogue`, `pack_detail`,
+  `pack_confirm`, `pack_defer`, `pack_install`, `pack_remove`,
+  `pack_set_cuisine`. **No command accepts a URL, path, route or shell
+  fragment** — the Rust side holds the route allow-list and refuses anything
+  outside it. (The T201 records said "eight" but listed seven; the count was a
+  miscount, corrected in T202.)
 - The core engine is spawned from Rust with `std::process::Command`: a fixed
   argument template (`-m uvicorn atlas.core.app:app --host 127.0.0.1 --port
   <port>`) assembled one argument per call, and an environment cleared with
@@ -276,7 +286,50 @@ The desktop client is a **thin secure shell** around the core engine (D032):
   `cargo test --test core_client -- --ignored --nocapture` exercises an
   authenticated read and an unauthenticated rejection
 
-## Verification Snapshot (T201)
+## Desktop Front End: Current Reality (T202)
+
+The front end is a **thin view** over the core engine. It holds no business rule:
+
+- Twelve reusable primitives live in `desktop/src/components/` — `Button`,
+  `Badge`, `Card`, `Spinner`, `EmptyState`, `ErrorState`, `SizeLabel`,
+  `LicenceBadge`, `PackCard`, `PackGrid`, `ConfirmationDialog` and
+  `CuisineToggle`. Every screen composes them; none repeats the markup
+- The style layer is **built in-project**: CSS custom properties for colour,
+  spacing, radius, typography and elevation, declared once in
+  `desktop/src/styles.css`. The roadmap's `@styleseed/tsconfig` is **not
+  published on npm**, so it was not adopted and **no dependency was added at
+  all** (D038)
+- Four screens sit behind a three-view shell — Overview, Discover packs and
+  Settings — in `desktop/src/screens/`
+- `DiscoveryScreen` reads the real catalogue from `GET /api/v1/content-packs`
+  with paging, sorting, state, cuisine and enabled-only filters;
+  `PackDetailScreen` reads one pack with its licence, attribution and sizes
+- `ConfirmationDialog` is the only path to a download. It shows the
+  **estimated** size and the **actual** size (never one as the other), traps
+  the keyboard focus, closes on Escape and carries an accessible name. The
+  trap filters hidden ancestors rather than reading `offsetParent`, so it
+  behaves identically in jsdom and a real browser
+- The **explicit user gate survives the UI**: the confirm action chains
+  `packConfirm(packId)` then `packInstall(packId)`, and the engine refuses the
+  install unless the *requesting user* confirmed first. A webview driven
+  directly at `pack_install` still cannot start a download
+- `SettingsScreen` toggles the per-cuisine preference through
+  `PUT /api/v1/content-packs/cuisines/{cuisine}`; the write is optimistic and
+  rolls back when the engine refuses it
+- Every catalogue query parameter — the sortable fields, the sort orders, the
+  pack states and the page size — is validated against an allow-list **in
+  Rust** before a request is built, and an invalid value is refused with
+  `DESKTOP_INVALID_ARGUMENT` without echoing it (D039)
+- The screen state is derived from a **request key** rather than mirrored
+  through an effect, so a stale response cannot overwrite a newer one. This is
+  the seam T203 replaces with TanStack Query (D040)
+- Two states that used to be silent failures are now explicit: a missing
+  credential and `ERR_PACK_SOURCE_UNAVAILABLE` each get their own actionable
+  message
+- The live contract is proven against a real engine: the catalogue read and the
+  cuisine write both pass
+
+## Verification Snapshot (T202)
 | Gate | Command | Result |
 |------|---------|--------|
 | Tests + coverage | `pytest --cov=atlas` | **322 passed**, 92.37% coverage (threshold 70%) |
@@ -287,29 +340,30 @@ The desktop client is a **thin secure shell** around the core engine (D032):
 | Contract drift | `python packages/api-contracts/scripts/check_drift.py` | OpenAPI schema is up to date |
 | TS lint | `npm run lint` | All checks passed |
 | TS types | `npm run typecheck` | Success |
-| TS tests | `npm test` | 4 files, 17 tests passed |
-| Front-end build | `npm run build` | Succeeded |
+| TS tests | `npm test` | 9 files, 49 tests passed |
+| Front-end build | `npm run build` | Succeeded — CSS 13.65 kB (3.06 kB gzip), JS 250.42 kB (75.56 kB gzip) |
 | Rust format | `cargo fmt --check` | Clean |
 | Rust lint | `cargo clippy --all-targets -- -D warnings` | Clean |
-| Rust tests | `cargo test` | 13 tests passed |
-| Live contract | `cargo test --test core_client -- --ignored --nocapture` | 2 passed against a live engine |
+| Rust tests | `cargo test` | 21 unit tests passed, 4 live tests ignored |
+| Live contract | `cargo test --test core_client -- --ignored --nocapture` | 4 passed against a live engine |
 
 ## Agent Memory Files
 - `.agent-memory/CURRENT_STATE.md` — this file ✓
-- `.agent-memory/NEXT_ACTION.md` — ✅ Updated for T202
-- `.agent-memory/KNOWN_ISSUES.md` — ✅ I29, I30 and I31 recorded; R03 and R14 closed
-- `CHECKPOINTS/` — ✅ checkpoint-T201-2026-12-11.md created
-- `HANDOFFS/opencode/` — ✅ handoff report for T201
+- `.agent-memory/NEXT_ACTION.md` — ✅ Updated for T203
+- `.agent-memory/KNOWN_ISSUES.md` — ✅ I29-I31, I35-I37 recorded; R03 and R14 closed
+- `CHECKPOINTS/` — ✅ checkpoint-T202-2026-12-11.md created
+- `HANDOFFS/opencode/` — ✅ handoff report for T202
 
 ## Next Autonomous Task
-- **T202**: React + TypeScript UI Component Library (Phase 2 — Desktop)
-  - The content-pack discovery and browse UI
-  - The download confirmation modal with the estimated and actual size display
-    — the explicit user gate, surfaced in the UI
-  - The pack list with the licence and attribution information
-  - The settings page for the per-cuisine content preferences
-  - ROADMAP Phase 2 milestone M2 ("React content-pack discovery UI renders"),
-    and the groundwork for M3 (the confirmation modal)
+- **T203**: Offline-First State Management (Phase 2 — Desktop)
+  - TanStack Query (React Query V5) for the server state, replacing the
+    request-keyed loaders behind the same component props (D040)
+  - A local cache that survives a restart, with the cache strategies the
+    offline-first principle requires
+  - Opt-in local persistence for the user's preferences
+  - ROADMAP Phase 2 milestone M2's cache half and the Phase 2 exit criterion
+    "download workflow fully user-initiated (no auto-download)" stay closed —
+    the query layer must not start a download on its own
 
 ## Author
 Lead Architect / OpenCode Agent Session

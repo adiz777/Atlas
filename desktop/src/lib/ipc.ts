@@ -11,6 +11,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   ContentPackCuisineListResponse,
+  ContentPackCuisineResponse,
+  ContentPackListQuery,
+  ContentPackPageResponse,
+  ContentPackResponse,
   ContentPackStartupVerificationResponse,
   ContentPackStatusResponse,
 } from "@atlas/api-contracts";
@@ -81,6 +85,57 @@ export function coreBaseUrl(): Promise<string> {
 }
 
 /**
+ * List one page of the content-pack catalogue.
+ *
+ * The query carries only filter and sort fields; the Rust side checks every
+ * value against the core engine's own allow-lists before the request is
+ * built, so an unknown value is refused rather than forwarded.
+ */
+export function packCatalogue(
+  query: ContentPackListQuery = {},
+): Promise<ContentPackPageResponse> {
+  return invoke<ContentPackPageResponse>("pack_catalogue", { query });
+}
+
+/** Fetch one content pack. */
+export function packDetail(packId: string): Promise<ContentPackResponse> {
+  return invoke<ContentPackResponse>("pack_detail", { packId });
+}
+
+/**
+ * Record the explicit user confirmation that authorises a download.
+ *
+ * The core engine refuses to install a pack that the requesting user has
+ * not confirmed, so this call is the gate that authorises the download.
+ */
+export function packConfirm(packId: string): Promise<ContentPackResponse> {
+  return invoke<ContentPackResponse>("pack_confirm", { packId });
+}
+
+/** Postpone the decision to download a content pack. */
+export function packDefer(packId: string): Promise<ContentPackResponse> {
+  return invoke<ContentPackResponse>("pack_defer", { packId });
+}
+
+/** Download, verify and install a confirmed content pack. */
+export function packInstall(packId: string): Promise<ContentPackResponse> {
+  return invoke<ContentPackResponse>("pack_install", { packId });
+}
+
+/** Remove an installed content pack. */
+export function packRemove(packId: string): Promise<ContentPackResponse> {
+  return invoke<ContentPackResponse>("pack_remove", { packId });
+}
+
+/** Enable or disable every pack of a cuisine. */
+export function packSetCuisine(
+  cuisine: string,
+  enabled: boolean,
+): Promise<ContentPackCuisineResponse> {
+  return invoke<ContentPackCuisineResponse>("pack_set_cuisine", { cuisine, enabled });
+}
+
+/**
  * Whether an unknown rejection value is a desktop error payload.
  *
  * Tauri rejects with the serialised error object, but a transport failure can
@@ -92,6 +147,20 @@ export function isDesktopErrorPayload(value: unknown): value is DesktopErrorPayl
   }
   const candidate = value as { code?: unknown; message?: unknown };
   return typeof candidate.code === "string" && typeof candidate.message === "string";
+}
+
+/**
+ * The stable error code of a rejected command.
+ *
+ * The code is what lets the interface tell a missing credential apart from
+ * an unreachable engine or a refused download, so the user is told what to
+ * do next instead of only what went wrong.
+ */
+export function readIpcErrorCode(error: unknown): string | null {
+  if (isDesktopErrorPayload(error)) {
+    return error.code;
+  }
+  return null;
 }
 
 /**

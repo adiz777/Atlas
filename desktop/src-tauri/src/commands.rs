@@ -11,7 +11,8 @@
 use tauri::State;
 
 use crate::core_client::{
-    ContentPackStatus, CoreClient, CoreHealth, CuisineList, StartupVerification,
+    ContentPack, ContentPackPage, ContentPackStatus, CoreClient, CoreHealth, Cuisine, CuisineList,
+    PackQuery, StartupVerification,
 };
 use crate::core_process::{ensure_running, CoreEngineManager, CoreEngineStatus};
 use crate::error::DesktopError;
@@ -123,6 +124,129 @@ pub async fn startup_verification(
 #[tauri::command]
 pub async fn core_base_url(state: State<'_, AppState>) -> Result<String, DesktopError> {
     Ok(state.client.base_url().to_string())
+}
+
+/// List one page of the content-pack catalogue.
+///
+/// The query only carries the filter and sort fields the core engine
+/// publishes; the Rust side checks every value against the engine's own
+/// allow-lists before the request is built.
+///
+/// # Errors
+///
+/// Returns an error when no credential is available, when a query value is
+/// not allowed, when the core engine cannot be reached, or when it answers
+/// with an error status.
+#[tauri::command]
+pub async fn pack_catalogue(
+    state: State<'_, AppState>,
+    query: PackQuery,
+) -> Result<ContentPackPage, DesktopError> {
+    require_credential(&state.client)?;
+    state.client.list_packs(&query).await
+}
+
+/// Fetch one content pack.
+///
+/// # Errors
+///
+/// Returns an error when no credential is available, when the identifier is
+/// not valid, when the core engine cannot be reached, or when it answers
+/// with an error status.
+#[tauri::command]
+pub async fn pack_detail(
+    state: State<'_, AppState>,
+    pack_id: String,
+) -> Result<ContentPack, DesktopError> {
+    require_credential(&state.client)?;
+    state.client.get_pack(&pack_id).await
+}
+
+/// Record the explicit user confirmation that authorises a download.
+///
+/// This is the gate: the core engine refuses to install a pack that the
+/// requesting user has not confirmed.
+///
+/// # Errors
+///
+/// Returns an error when no credential is available, when the identifier is
+/// not valid, when the core engine cannot be reached, or when it answers
+/// with an error status.
+#[tauri::command]
+pub async fn pack_confirm(
+    state: State<'_, AppState>,
+    pack_id: String,
+) -> Result<ContentPack, DesktopError> {
+    require_credential(&state.client)?;
+    state.client.confirm_pack(&pack_id).await
+}
+
+/// Postpone the decision to download a content pack.
+///
+/// # Errors
+///
+/// Returns an error when no credential is available, when the identifier is
+/// not valid, when the core engine cannot be reached, or when it answers
+/// with an error status.
+#[tauri::command]
+pub async fn pack_defer(
+    state: State<'_, AppState>,
+    pack_id: String,
+) -> Result<ContentPack, DesktopError> {
+    require_credential(&state.client)?;
+    state.client.defer_pack(&pack_id).await
+}
+
+/// Download, verify and install a confirmed content pack.
+///
+/// The core engine refuses this call unless the requesting user confirmed
+/// the pack first, so the confirmation gate cannot be skipped.
+///
+/// # Errors
+///
+/// Returns an error when no credential is available, when the identifier is
+/// not valid, when the core engine cannot be reached, or when it answers
+/// with an error status.
+#[tauri::command]
+pub async fn pack_install(
+    state: State<'_, AppState>,
+    pack_id: String,
+) -> Result<ContentPack, DesktopError> {
+    require_credential(&state.client)?;
+    state.client.install_pack(&pack_id).await
+}
+
+/// Remove an installed content pack.
+///
+/// # Errors
+///
+/// Returns an error when no credential is available, when the identifier is
+/// not valid, when the core engine cannot be reached, or when it answers
+/// with an error status.
+#[tauri::command]
+pub async fn pack_remove(
+    state: State<'_, AppState>,
+    pack_id: String,
+) -> Result<ContentPack, DesktopError> {
+    require_credential(&state.client)?;
+    state.client.remove_pack(&pack_id).await
+}
+
+/// Enable or disable every pack of a cuisine.
+///
+/// # Errors
+///
+/// Returns an error when no credential is available, when the cuisine name
+/// is not valid, when the core engine cannot be reached, or when it answers
+/// with an error status.
+#[tauri::command]
+pub async fn pack_set_cuisine(
+    state: State<'_, AppState>,
+    cuisine: String,
+    enabled: bool,
+) -> Result<Cuisine, DesktopError> {
+    require_credential(&state.client)?;
+    state.client.set_cuisine(&cuisine, enabled).await
 }
 
 /// Fail safely when the authenticated endpoints have no credential.

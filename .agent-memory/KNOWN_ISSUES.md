@@ -70,7 +70,10 @@ No active known issues. All T001-T006 tasks completed successfully.
 |----|-------|--------|-----------------|
 | I29 | The desktop CI job does not cover Linux | Open (low severity) | The Rust crate needs the WebKitGTK development packages, which the GitHub runner image does not install by default. The `desktop` job runs on `windows-latest` and `macos-latest`; the Linux entry is added once the toolchain is verified. The local Windows build proves the crate compiles against MSVC and WebView2. |
 | I30 | `npm` cannot find `python` when the inherited `PATH` contains a quote character | Open (environment) | The npm scripts that shell out to `python` fail with a "not recognized" error under a malformed `PATH`. Strip the quote from `$env:PATH` before invoking npm, or call `python packages/api-contracts/scripts/export_openapi.py` directly. The scripts themselves are correct. |
-| I31 | The content-pack routes are authenticated, so the desktop screens need the API key before they can show anything | Open (by design) | The key is resolved in Rust and never crosses the IPC boundary (D034). A missing credential is a normal state, not an error: the health panel still renders and the pack panels report it. T202 adds the discovery screens and must render that state explicitly. |
+| I31 | The content-pack routes are authenticated, so the desktop screens need the API key before they can show anything | Open (by design) | The key is resolved in Rust and never crosses the IPC boundary (D034). A missing credential is a normal state, not an error: the health panel still renders and the pack panels report it. **T202 renders that state explicitly** — the discovery screen reports the missing credential rather than hanging |
+| I35 | The roadmap listed Playwright end-to-end tests for the download workflow under T202; they were not written | Open (deferred) | The download interaction is covered at the component level by Vitest (the modal's focus trap, its Escape handling, its accessible name and the confirm → install chain) and the wire contract by the live Rust test against a real engine. There is **no browser-level E2E run** — the roadmap item is recorded as outstanding rather than claimed as done. The `playwright` npm package is not installed in this project; the browser binaries are cached on the machine only |
+| I36 | The roadmap's `@styleseed/tsconfig` dependency is not published on npm — the package name returns 404 | Resolved | T202 built the token layer in-project instead: CSS custom properties in `desktop/src/styles.css` and a local component library under `desktop/src/components/`. The roadmap's "or equivalent" escape clause was used, exactly as the T202 specification anticipated (D038). **No dependency was added at all** |
+| I37 | The MSVC linker and Windows SDK are not on `PATH` by default on this machine, so `cargo build`, `cargo clippy` and `cargo test` fail with `failed to find tool "cl.exe"` | Open (environment) | The commands need the `msvc-env.ps1` shim (which points at the Visual Studio Build Tools compiler and the `cargo-xwin` SDK cache) **and** the cargo bin directory on `PATH`. `cargo fmt` alone works without the shim. The CI workflow does not need it — `windows-latest` has the toolchain already. Recorded so the next session does not lose an hour to it |
 
 ### Resolved in T201
 | ID | Issue | Status | Resolution |
@@ -82,10 +85,11 @@ No active known issues. All T001-T006 tasks completed successfully.
 ### Assumed Risks
 | ID | Risk | Status | Mitigation Notes |
 |----|------|--------|-----------------|
-| R03 | Tauri IPC command injection | **Mitigated in T201** | The crate carries no `tauri-plugin-shell` dependency at all, the Tauri capabilities grant only `core:default`, the webview can invoke exactly eight named commands, no command accepts a URL, path, route or shell fragment, and the Rust side holds the route allow-list. The core engine is spawned from Rust with `std::process::Command` and a fixed argument template (D035). |
-| R04 | React state hydration mismatch | Assumed | No SSR (Tauri); ensure consistent initial state via TanStack Query — deferred to T203 |
+| R03 | Tauri IPC command injection | **Mitigated in T201** | The crate carries no `tauri-plugin-shell` dependency at all, the Tauri capabilities grant only `core:default`, the webview can invoke exactly fourteen named commands, no command accepts a URL, path, route or shell fragment, and the Rust side holds the route allow-list. The core engine is spawned from Rust with `std::process::Command` and a fixed argument template (D035). T202 extended the boundary without widening it — every catalogue query parameter is validated against an allow-list in Rust (D039) |
+| R04 | React state hydration mismatch | Assumed | No SSR (Tauri); ensure consistent initial state via TanStack Query — deferred to T203. T202's request-keyed loaders already guarantee that a stale response cannot overwrite a newer one (D040), so the migration to TanStack Query changes the data source without changing the components' props |
 | R16 | The desktop client is the only trigger of the start-up integrity sweep — if the desktop is not used, installed packs are not re-verified on start-up | Assumed (new in T201) | The sweep is also exposed as a plain service method and as an HTTP route, so an operator or a future CLI can trigger it. The desktop trigger is the product path; a core-engine lifespan trigger would put the sweep back under D031's explicit-call rule and is deliberately not automatic. |
 | R17 | The desktop client holds a long-lived API key in the OS credential store | Assumed (new in T201) | The key is scoped to the local loopback engine, is never returned to the webview and is never logged. It is revocable through the core engine's API-key surface. A future remote tier would replace it with a short-lived token (D013). |
+| R18 | The front end has no automated accessibility scanner | Assumed (new in T202) | The roadmap called for axe-core integration. It was not added — T202 instead proves the behaviours that matter most by assertion: the focus trap moves and restores the focus, Escape closes the modal, the dialog carries an accessible name, and the controls are keyboard reachable (49 Vitest tests). An axe-core pass over the rendered screens is outstanding |
 
 ## Phase 3 (Android Jetpack Compose) — Assumed Risks
 
@@ -122,7 +126,7 @@ No active known issues. All T001-T006 tasks completed successfully.
 - Record resolution approach and outcome for future reference
 
 ### Last Updated
-2026-12-11 (T201)
+2026-12-11 (T202)
 
 ### Maintainer
 Lead Architect / OpenCode Agent Session

@@ -5,9 +5,17 @@ import {
   coreEngineStart,
   coreHealth,
   isDesktopErrorPayload,
+  packCatalogue,
+  packConfirm,
   packCuisines,
+  packDefer,
+  packDetail,
+  packInstall,
+  packRemove,
+  packSetCuisine,
   packStatus,
   readIpcError,
+  readIpcErrorCode,
   startupVerification,
 } from "./ipc";
 
@@ -42,6 +50,46 @@ describe("the IPC bridge", () => {
     expect(invokeMock).toHaveBeenLastCalledWith("core_base_url");
   });
 
+  it("calls the Tauri command that owns each content-pack operation", async () => {
+    invokeMock.mockResolvedValue({ status: "ok" });
+
+    await packCatalogue({ page: 2, perPage: 20, sort: "name", order: "asc" });
+    expect(invokeMock).toHaveBeenLastCalledWith("pack_catalogue", {
+      query: { page: 2, perPage: 20, sort: "name", order: "asc" },
+    });
+
+    await packDetail("atlas.cuisine-italian.v1");
+    expect(invokeMock).toHaveBeenLastCalledWith("pack_detail", {
+      packId: "atlas.cuisine-italian.v1",
+    });
+
+    await packConfirm("atlas.cuisine-italian.v1");
+    expect(invokeMock).toHaveBeenLastCalledWith("pack_confirm", {
+      packId: "atlas.cuisine-italian.v1",
+    });
+
+    await packDefer("atlas.cuisine-italian.v1");
+    expect(invokeMock).toHaveBeenLastCalledWith("pack_defer", {
+      packId: "atlas.cuisine-italian.v1",
+    });
+
+    await packInstall("atlas.cuisine-italian.v1");
+    expect(invokeMock).toHaveBeenLastCalledWith("pack_install", {
+      packId: "atlas.cuisine-italian.v1",
+    });
+
+    await packRemove("atlas.cuisine-italian.v1");
+    expect(invokeMock).toHaveBeenLastCalledWith("pack_remove", {
+      packId: "atlas.cuisine-italian.v1",
+    });
+
+    await packSetCuisine("italian", true);
+    expect(invokeMock).toHaveBeenLastCalledWith("pack_set_cuisine", {
+      cuisine: "italian",
+      enabled: true,
+    });
+  });
+
   it("never forwards a route, a URL or a credential to the backend", async () => {
     invokeMock.mockResolvedValue(null);
 
@@ -69,6 +117,20 @@ describe("isDesktopErrorPayload", () => {
     expect(isDesktopErrorPayload("boom")).toBe(false);
     expect(isDesktopErrorPayload({ code: 1, message: "no" })).toBe(false);
     expect(isDesktopErrorPayload({ code: "X" })).toBe(false);
+  });
+});
+
+describe("readIpcErrorCode", () => {
+  it("returns the code of a backend error payload", () => {
+    expect(readIpcErrorCode({ code: "DESKTOP_MISSING_CREDENTIAL", message: "no" })).toBe(
+      "DESKTOP_MISSING_CREDENTIAL",
+    );
+  });
+
+  it("returns null for anything else", () => {
+    expect(readIpcErrorCode("boom")).toBeNull();
+    expect(readIpcErrorCode(undefined)).toBeNull();
+    expect(readIpcErrorCode({ secret: "value" })).toBeNull();
   });
 });
 

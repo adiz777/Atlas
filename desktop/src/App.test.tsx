@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
@@ -12,6 +13,13 @@ const { ipc } = vi.hoisted(() => ({
     packCuisines: vi.fn(),
     startupVerification: vi.fn(),
     coreBaseUrl: vi.fn(),
+    packCatalogue: vi.fn(),
+    packDetail: vi.fn(),
+    packConfirm: vi.fn(),
+    packDefer: vi.fn(),
+    packInstall: vi.fn(),
+    packRemove: vi.fn(),
+    packSetCuisine: vi.fn(),
   },
 }));
 
@@ -19,6 +27,7 @@ vi.mock("./lib/ipc", () => ({
   ...ipc,
   readIpcError: (error: unknown) =>
     typeof error === "string" ? error : "the desktop backend could not complete the request",
+  readIpcErrorCode: () => null,
 }));
 
 describe("App", () => {
@@ -97,7 +106,49 @@ describe("App", () => {
       expect(ipc.packStatus).toHaveBeenCalled();
     });
 
-    expect((await screen.findAllByText("no credential")).length).toBe(2);
+    expect((await screen.findAllByText("no credential")).length).toBe(1);
     expect(screen.getByText("2")).toBeInTheDocument();
+  });
+
+  it("shows the cuisine preferences in the settings view", async () => {
+    const user = userEvent.setup();
+    ipc.coreEngineStart.mockResolvedValue({
+      state: "ready",
+      baseUrl: "http://127.0.0.1:8765",
+      managed: true,
+      detail: "ready",
+    });
+    ipc.coreHealth.mockResolvedValue({
+      status: "ok",
+      service: "atlas-core",
+      database: "connected",
+    });
+    ipc.startupVerification.mockResolvedValue({
+      checked_at: "2026-12-11T09:30:00Z",
+      verified: 0,
+      failed: 0,
+      results: [],
+    });
+    ipc.packStatus.mockResolvedValue({
+      total: 0,
+      installed: 0,
+      out_of_date: 0,
+      installed_packs: [],
+      update_candidates: [],
+    });
+    ipc.packCuisines.mockResolvedValue({
+      total: 1,
+      cuisines: [{ cuisine: "italian", enabled: true, pack_count: 2 }],
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(ipc.packCuisines).toHaveBeenCalled();
+    });
+
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+
+    expect(await screen.findByRole("switch", { name: /italian/i })).toBeChecked();
   });
 });

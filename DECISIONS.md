@@ -441,3 +441,39 @@ Each entry includes the decision, alternatives considered, and the rationale.
 - **Consequence**: `get_authenticated_user` is the single authentication entry point for the versioned API and is exported from `atlas.core.security`. A revoked key is refused exactly like a revoked token, and a key minted for a non-admin cannot reach an admin route
 - **Date**: 2026-12-11
 - **Author**: Lead Architect
+
+### D038: The UI Token Layer Is Built in-Project; the StyleSeed Package Is Not Adopted
+- **Decision**: The Phase 2 front end uses a token layer written inside the project — CSS custom properties for colour, spacing, radius, typography and elevation, declared at the top of `desktop/src/styles.css` — and the component library is a local set of primitives under `desktop/src/components/`. The roadmap's `@styleseed/tsconfig` dependency is not adopted, and no class-name utility package is added.
+- **Alternatives**: Adopt `@styleseed/tsconfig` as the roadmap lists, adopt `clsx` (or `tailwind-merge`) for class composition, adopt a full component framework (MUI, Chakra, Radix)
+- **Rationale**:
+  - `@styleseed/tsconfig` is not published on npm — the package name returns 404 — so the roadmap's dependency cannot be installed as written. The roadmap already allows "or equivalent", and the blocker record anticipated this outcome
+  - A token layer is a small, reviewable artefact. Twenty-odd CSS custom properties are cheaper to own than a build-tool dependency, and they keep the design decisions in the repository where a reviewer can see them
+  - No new dependency means no new licence to track, no new transitive supply chain, and no new toolchain step in CI. `clsx` is permissively licensed and would have been acceptable, but the component set needs nothing more than plain string composition
+  - The components are plain React with no runtime CSS-in-JS, no icon package and no font download. The front end stays offline-capable and the bundle stays small
+- **Consequence**: The component library is the project's own code, so its conventions are the project's conventions. Every screen consumes the same primitives rather than repeating markup, and the token file is the single place a visual change is made
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D039: The Desktop Client Validates Every Catalogue Query Parameter Against an Allow-List
+- **Decision**: The Rust client refuses to build a catalogue request from an unvalidated query. The sortable fields, the sort orders, the pack states and the page size each have an explicit allow-list in `desktop/src-tauri/src/core_client.rs`; a value outside the list is rejected with `DESKTOP_INVALID_ARGUMENT` before a request is made, and the error message never repeats the offending value. The pack id and the cuisine name are validated against their own patterns for the same reason.
+- **Alternatives**: Forward the query parameters to the engine unchanged and let it validate, escape the values and forward them, build the query string in TypeScript and hand it to Rust
+- **Rationale**:
+  - The IPC boundary is a security boundary (D035). A command that accepts a free-form query string would put a caller-controlled URL fragment back into the client, which is exactly the shape the boundary exists to prevent
+  - The allow-list is checked in Rust rather than in TypeScript because the webview is the untrusted side of the boundary. A check in the front end protects nothing against a compromised or buggy webview; a check in Rust does
+  - The error message omits the rejected value. An invalid parameter may have come from user input, and echoing it into an error surface is how a value ends up in a log or a screenshot
+  - The allow-lists mirror the engine's own validation, so the client rejects a value the engine would reject anyway — the client fails early and locally rather than spending a round trip to learn the same thing
+- **Consequence**: The client and the engine agree on what a valid catalogue query is, and the route allow-list remains the only way to reach the engine. Adding a sortable field is a deliberate change to two allow-lists and to the shared contract, not a query-string edit
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D040: Screen State Is Derived From a Request Key, Not Mirrored Through Effects
+- **Decision**: The T202 loaders (`useContentPackCatalogue`, `usePackDetail`) do not copy a request result into component state from an effect. Each loader keeps one result record tagged with a key — the serialised request plus a run counter — and derives `loading`, `data` and `error` by comparing the stored record's key against the current key. A result whose key does not match is treated as absent. The settings screen applies the same idea to its writes: an optimistic overlay holds the pending value, and a failed write rolls the overlay back.
+- **Alternatives**: Mirror the request result into `useState` inside a `useEffect`, keep the request and the response in separate states, store the response in a global store
+- **Rationale**:
+  - The project's lint rules make `react-hooks/set-state-in-effect` an error, and the rule is right: an effect that copies state is a second source of truth that can disagree with the first for a render. Deriving from one record removes the possibility of disagreement rather than scheduling it
+  - The key makes a stale response harmless. If the user changes the filter while a request is in flight, the old result's key no longer matches and it is ignored, so a slow response cannot overwrite a newer one
+  - The pattern leaves a clean seam for T203. TanStack Query owns exactly this problem — request identity, caching, deduplication and staleness — and replacing the loaders with query hooks changes the screens' data source without changing the components' props
+  - The optimistic overlay in the settings screen is the same discipline on the write path: the screen shows the user's intent immediately and rolls it back when the write fails, so the UI never claims a preference the engine did not accept
+- **Consequence**: The components take their data through props and never fetch for themselves. T203 can introduce the TanStack Query layer behind the same props without rewriting the screens
+- **Date**: 2026-12-11
+- **Author**: Lead Architect

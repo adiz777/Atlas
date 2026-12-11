@@ -18,7 +18,7 @@ mod settings;
 use tauri::Manager;
 
 pub use commands::AppState;
-pub use core_client::CoreClient;
+pub use core_client::{ContentPack, ContentPackPage, CoreClient, PackQuery};
 pub use core_process::CoreEngineManager;
 pub use error::DesktopError;
 pub use settings::DesktopSettings;
@@ -77,6 +77,13 @@ pub fn run() {
             commands::pack_cuisines,
             commands::startup_verification,
             commands::core_base_url,
+            commands::pack_catalogue,
+            commands::pack_detail,
+            commands::pack_confirm,
+            commands::pack_defer,
+            commands::pack_install,
+            commands::pack_remove,
+            commands::pack_set_cuisine,
         ])
         .run(tauri::generate_context!())
         .expect("the ATLAS desktop application could not be started");

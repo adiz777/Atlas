@@ -411,12 +411,20 @@ desktop/
   src/
     main.tsx                    # React entry point
     App.tsx                     # the application shell and launch sequence
-    styles.css
+    styles.css                  # the in-project token layer and the layout primitives
     lib/ipc.ts                  # the typed Tauri command bridge
     lib/format.ts               # byte/size/date formatting
+    lib/pack.ts                 # pack presentation helpers and the actionable-error map
     hooks/useDesktopBackend.ts  # the launch sequence and the panel state
+    hooks/useContentPackCatalogue.ts  # the request-keyed catalogue loader
+    hooks/usePackDetail.ts      # the request-keyed pack-detail loader
     components/                 # EngineStatusBar, StartupVerificationPanel,
-                                # ContentPackPanel, CuisinePanel
+                                # ContentPackPanel, CuisinePanel, Button, Badge,
+                                # Card, Spinner, EmptyState, ErrorState, SizeLabel,
+                                # LicenceBadge, PackCard, PackGrid,
+                                # ConfirmationDialog, CuisineToggle
+    screens/                    # OverviewScreen, DiscoveryScreen,
+                                # PackDetailScreen, SettingsScreen
     test/setup.ts
   src-tauri/
     Cargo.toml                  # atlas-desktop / atlas_desktop_lib
@@ -427,7 +435,7 @@ desktop/
     src/
       main.rs                   # the Windows-subsystem entry point
       lib.rs                    # app setup and the command registry
-      commands.rs               # the eight Tauri commands
+      commands.rs               # the fourteen Tauri commands
       core_client.rs            # the loopback HTTP client and the route allow-list
       core_process.rs           # the fixed-argv / env-allow-list engine spawn
       credentials.rs            # keyring → env resolution, SecretString
@@ -438,7 +446,7 @@ desktop/
 
 #### The IPC boundary
 
-The webview can ask for exactly eight operations, and nothing else:
+The webview can ask for exactly fourteen operations, and nothing else:
 
 | Command | Purpose |
 |---------|---------|
@@ -449,6 +457,13 @@ The webview can ask for exactly eight operations, and nothing else:
 | `core_base_url` | Report the loopback address the client is bound to |
 | `core_engine_start` | Start the core engine when this client owns it |
 | `core_engine_stop` | Stop the core engine when this client owns it |
+| `pack_catalogue` | Read the filterable, paginated pack catalogue |
+| `pack_detail` | Read one pack, with its licence, attribution and sizes |
+| `pack_confirm` | Record the requesting user's confirmation of a pack |
+| `pack_defer` | Postpone the decision about a pack |
+| `pack_install` | Download, verify and install a confirmed pack |
+| `pack_remove` | Remove an installed pack |
+| `pack_set_cuisine` | Enable or disable one cuisine preference |
 
 No command accepts a URL, a path, a route or a shell fragment. The Rust client
 holds the route allow-list and refuses anything outside it, so the webview
@@ -490,6 +505,82 @@ the route constants (D033). The desktop client imports its types from
 `@atlas/api-contracts`; the Android client generates its Kotlin types from the
 same JSON document. `npm run contracts:check` fails when the committed document
 no longer matches the server.
+
+### Desktop Front End as Implemented (T202)
+
+The front end is a thin view over the core engine. It holds no business rule:
+the lifecycle, the licence assessment, the confirmation gate, the integrity
+check and the rollback all live in Python. What the front end owns is the
+**presentation**, the **explicit user gate** and the **request identity**.
+
+```
+desktop/src/
+  App.tsx              # the shell: three views and the launch sequence
+  styles.css           # the token layer (D038) and the layout primitives
+  components/          # twelve reusable primitives
+  screens/             # Overview, Discovery, PackDetail, Settings
+  hooks/               # the request-keyed loaders
+  lib/ipc.ts           # the typed Tauri bridge
+  lib/pack.ts          # the pack presentation helpers
+```
+
+#### The component library
+
+Twelve primitives, composed by every screen rather than repeated per screen:
+
+| Component | Purpose |
+|-----------|---------|
+| `Button` | The one button, in its variants |
+| `Badge` | A short status label |
+| `Card` | The surface every panel and pack sits on |
+| `Spinner` | The busy indicator |
+| `EmptyState` | "There is nothing here yet" |
+| `ErrorState` | "Something went wrong", with the reason |
+| `SizeLabel` | One size, formatted, with the estimate/actual distinction |
+| `LicenceBadge` | The licence identifier and its category |
+| `PackCard` | One pack in the catalogue grid |
+| `PackGrid` | The catalogue grid |
+| `ConfirmationDialog` | The download gate |
+| `CuisineToggle` | One per-cuisine preference switch |
+
+The style tokens are CSS custom properties declared once in `desktop/src/styles.css`
+(D038). No style framework, no CSS-in-JS runtime, no icon package and no font
+download: the bundle stays small and the front end works offline.
+
+#### The download gate
+
+`ConfirmationDialog` is the only path from the interface to a download:
+
+- it shows the **estimated size** before the download and the **actual size**
+  once the pack is installed, and it never shows one as the other
+- it traps the keyboard focus inside the dialog and restores it on close
+- it closes on **Escape**
+- it carries an accessible name and a description
+- its confirm action calls `packConfirm(packId)` and then `packInstall(packId)`
+
+The chain matters. The confirmation is recorded by the **requesting user**, and
+the engine refuses the install unless that confirmation exists. The UI gate is
+therefore a convenience, not the security boundary — a webview driven directly
+at `pack_install` still cannot start a download without a confirmed request.
+
+#### Request identity
+
+The loaders keep one result record tagged with a key — the serialised request
+plus a run counter — and derive `loading`, `data` and `error` by comparing the
+stored key against the current one (D040). A result whose key does not match is
+treated as absent, so a slow response cannot overwrite a newer one. This is
+also the seam T203 replaces: TanStack Query owns request identity, caching and
+staleness, and the components take their data through props, so the swap does
+not touch them.
+
+#### The catalogue query
+
+The catalogue is read through `pack_catalogue`, which takes a structured query
+rather than a query string. Rust validates every part of it against an
+allow-list — the sortable fields, the sort orders, the pack states and the page
+size — before a request is built, and refuses an invalid value with
+`DESKTOP_INVALID_ARGUMENT` without echoing it (D039). The check lives in Rust
+because the webview is the untrusted side of the boundary.
 
 ### Map Integration
 

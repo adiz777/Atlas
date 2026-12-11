@@ -147,7 +147,7 @@ A comprehensive phased roadmap for the ATLAS offline-first platform, covering ar
 ### Objectives & Deliverables
 1. **Tauri 2 Backend** (`desktop/src-tauri/`) ✅
    - Tauri menu, tray, and window configuration
-   - Secure IPC — the webview asks for eight named operations and nothing else;
+   - Secure IPC — the webview asks for fourteen named operations and nothing else;
      the Rust side holds the route allow-list. No `tauri-plugin-shell` dependency
      at all, and the capabilities grant only `core:default` (D035)
    - Credential storage integration (OS-native) — the API key is resolved in
@@ -155,23 +155,33 @@ A comprehensive phased roadmap for the ATLAS offline-first platform, covering ar
      crosses the IPC boundary (D034)
    - File picker and dialog APIs — deferred to T202/T203
    - Updater scaffolding (EAS/vercel-like pattern) — deferred
-2. **React + TypeScript Frontend** (`desktop/src/`) ✅ (scaffold)
-   - Global app shell with route layout — scaffolded; the routed shell is T202
-   - Content pack discovery and browse UI — T202
-   - Download confirmation modal (explicit user gate) — T202
-   - Pack list with size display and license info — T202
-   - Settings page for content preferences — T202
+2. **React + TypeScript Frontend** (`desktop/src/`) ✅ (T202)
+   - Global app shell with route layout ✅ — three views (Overview, Discover
+     packs, Settings) behind a single shell (T202)
+   - Content pack discovery and browse UI ✅ (T202 — the catalogue, its filters,
+     its pagination and the per-pack detail view)
+   - Download confirmation modal (explicit user gate) ✅ (T202 — shows the
+     estimated and the actual size, traps the focus, closes on Escape)
+   - Pack list with size display and license info ✅ (T202 — `PackGrid`,
+     `PackCard`, `SizeLabel` and `LicenceBadge`)
+   - Settings page for content preferences ✅ (T202 — the per-cuisine toggles)
 3. **State Management**
    - TanStack Query (React Query) for server state — T203
    - Local storage for user preferences (opt-in only) — T203
    - Offline-capable cache strategies — T203
-4. **UI Components** (StyleSeed-conforming)
-   - Hero section with Core Web Vitals attention — T202
-   - Pack grid with lazy loading — T202
-   - Download progress indicator — T202
-   - License attribution display — T202
-   - Error boundaries and loading states — T202 (the four T201 panels already report
-     loading, success and error states independently)
+4. **UI Components** ✅ (T202)
+   - Hero section with Core Web Vitals attention — deferred; the catalogue grid is
+     the landing surface and no hero was needed (T202)
+   - Pack grid with lazy loading ✅ (T202 — the grid renders the catalogue page;
+     the windowing/lazy strategy belongs to T203's cache work)
+   - Download progress indicator ✅ (T202 — the pack's state and its `last_error`
+     are shown; the byte-level progress of the download itself is a core-engine
+     concern and belongs with T203's background work)
+   - License attribution display ✅ (T202 — `LicenceBadge` plus the attribution
+     text on the pack card and the detail view)
+   - Error boundaries and loading states ✅ (T202 — `Spinner`, `EmptyState` and
+     `ErrorState` on every screen; the four T201 panels already report loading,
+     success and error states independently)
 5. **Authentication & Authorization** ✅
    - Optional OAuth2 integration (if home-server phase enables it) — deferred to Phase 5
    - Local-only auth for offline mode ✅ — the versioned API accepts either a
@@ -180,18 +190,22 @@ A comprehensive phased roadmap for the ATLAS offline-first platform, covering ar
 
 ### Module-by-Module Sequence
 1. Tauri configuration and build pipeline ✅ (T201)
-2. Core layout and routing scaffold ✅ (T201 shell; the routed shell is T202)
-3. Content pack discovery UI — T202
-4. Download workflow UI (7-step process) — T202
-5. Settings and preferences — T202
-6. Polish: accessibility, theming, error handling — T202/T203
+2. Core layout and routing scaffold ✅ (T201 shell; the routed shell is T202 ✅)
+3. Content pack discovery UI ✅ (T202)
+4. Download workflow UI (7-step process) ✅ (T202 — the confirmation gate, the
+   defer path, the install and the remove path)
+5. Settings and preferences ✅ (T202)
+6. Polish: accessibility, theming, error handling ✅ (T202 for the front end;
+   the theming pass continues in T203)
 
 ### Desktop-Specific Dependencies
 - Tauri 2 with system webview (no bundled Chromium)
 - React 19 + TypeScript
 - TanStack Query V5 — T203
-- clsx for class utility
-- Focus-visible polyfills for accessibility
+- ~~clsx for class utility~~ — **not adopted**; the component set needs nothing
+  beyond plain string composition, so no class-name dependency was added
+- Focus-visible polyfills for accessibility — not needed; the in-project token
+  layer carries the focus ring directly
 
 ### External Dependencies
 - @tauri-apps/api (all features)
@@ -199,7 +213,10 @@ A comprehensive phased roadmap for the ATLAS offline-first platform, covering ar
   Rust with `std::process::Command` and a fixed argument template, so the crate
   carries no shell plugin and the webview has no permission to run a process (D035)
 - @tanstack/react-query — T203
-- @styleseed/tsconfig (or equivalent) — T202
+- ~~@styleseed/tsconfig (or equivalent)~~ — **not adopted**; the package is not
+  published on npm (the name returns 404), so the token layer is built in-project
+  as CSS custom properties and the component library is a local set of
+  primitives (D038)
 - typescript, react, dom packages
 
 ### Effort Estimate
@@ -209,33 +226,48 @@ A comprehensive phased roadmap for the ATLAS offline-first platform, covering ar
 ### Risk Register & Mitigations
 | Risk | Likelihood | Impact | Mitigation |
 |------|-----------|--------|-----------|
-| Tauri IPC command injection | Low | Critical | **Mitigated in T201** — no shell plugin at all; the webview can only invoke eight named commands, the Rust side holds the route allow-list, and no command accepts a URL, path, route or shell fragment (D035) |
+| Tauri IPC command injection | Low | Critical | **Mitigated in T201** — no shell plugin at all; the webview can only invoke fourteen named commands, the Rust side holds the route allow-list, and no command accepts a URL, path, route or shell fragment (D035). T202 extended the boundary without widening it: every catalogue query parameter is checked against an allow-list in Rust (D039) |
 | React state hydration mismatch | Medium | Medium | SSR not used (Tauri); ensure consistent initial state — deferred to T203 |
-| Accessibility non-compliance | Medium | Medium | axe-core integration; keyboard navigation testing — deferred to T202 |
+| Accessibility non-compliance | Medium | Medium | **Partly mitigated in T202** — the confirmation modal traps the focus, closes on Escape and carries an accessible name, and the controls are keyboard reachable; a Vitest suite asserts the trap and the Escape handling. An automated axe-core scan is still outstanding |
 
 ### Testing, Security & Acceptance
-- Unit tests: Vitest for React components ✅ (17 tests in T201)
-- E2E: Playwright tests for download workflow (happy path + error paths) — T202
+- Unit tests: Vitest for React components ✅ (49 tests in T202, up from 17 in T201)
+- E2E: Playwright tests for download workflow (happy path + error paths) — **not
+  written**; the download interaction is covered at the component level by Vitest
+  and the wire contract by the live Rust test, but there is no browser-level E2E
+  run. Recorded as an open issue, not claimed as done
 - Security: Tauri security checklist (sandbox, IPC allowlist) ✅ (the Tauri
   capability set is `core:default` only and there is no shell plugin)
-- Performance: First paint < 1s on target hardware — T202
+- Performance: First paint < 1s on target hardware — the production bundle is
+  250.42 kB of JavaScript (75.56 kB gzipped) and 13.65 kB of CSS (3.06 kB
+  gzipped), with no runtime CSS-in-JS and no font or icon download; first paint
+  on target hardware has not been measured
 - Acceptance: Download confirmation gate works; integrity verification triggers rollback
 
 ### Milestones & Measurable Acceptance Criteria
 - **M1**: Tauri app builds and runs on developer machine ✓ (T201)
-- **M2**: React content-pack discovery UI renders — T202
-- **M3**: Download confirmation modal appears with size display — T202
-- **M4**: SHA-256 integrity verification triggers on tampered pack — T202 (the
-  start-up sweep and the rollback path already exist in the core engine; the UI
-  surfaces them)
-- **M5**: Rollback on integrity failure removes corrupted pack — T202
+- **M2**: React content-pack discovery UI renders ✓ (T202 — the catalogue, its
+  filters and its pagination render the real packs from the core engine; proven
+  against a live engine by `cargo test --test core_client -- --ignored --nocapture`)
+- **M3**: Download confirmation modal appears with size display ✓ (T202 — the
+  modal shows the estimated size and the actual size, and it is the only path to
+  a download)
+- **M4**: SHA-256 integrity verification triggers on tampered pack ✓ (the
+  verification and the rollback live in the core engine — T107/T108, proven by
+  the Python tests — and the desktop client surfaces them: the sweep runs on
+  every launch and the Overview screen lists each pack's integrity result,
+  including the failure detail from the rollback path)
+- **M5**: Rollback on integrity failure removes corrupted pack ✓ (as M4 — the
+  rollback runs in the core engine through the existing rollback path and the
+  desktop client reports its outcome; the corrupted pack is marked `corrupted`
+  and removed from the installation, and the sweep's per-pack result says so)
 - **Go/no-go**: All M1-M5 pass; proceed to Phase 3
 
 ### Phase 2 Task Status
 | Task | Title | Status |
 |------|-------|--------|
 | T201 | Tauri 2 Project Scaffold | ✅ COMPLETE |
-| T202 | React + TypeScript UI Component Library | PLANNED |
+| T202 | React + TypeScript UI Component Library | ✅ COMPLETE |
 | T203 | Offline-First State Management | PLANNED |
 
 ### Exit Criteria
