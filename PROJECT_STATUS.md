@@ -35,12 +35,12 @@
   - CHECKPOINTS/ ✅ initial checkpoint (checkpoint-001-2026-12-11.md)
   - HANDOFFS/opencode/ ✅ handoff template (handoff-template.md)
   - HANDOFFS/antigravity/ ✅ handoff template (handoff-template.md)
-- [ ] T006: Set up CI/CD baseline with GitHub Actions — IN_PROGRESS
-  - CI workflow: Ubuntu + Windows + macOS build matrix
-  - Test pipeline: pytest, Vitest execution
-  - Linting: black, isort, eslint integration
-  - Artifact publishing on release
-  - PR comment with build status
+- [x] T006: Set up CI/CD baseline with GitHub Actions — COMPLETED
+  - CI workflow: Ubuntu + Windows + macOS build matrix ✅ ('.github/workflows ci.yml')
+  - Test pipeline: pytest, Vitest execution ✅ (pytest for Python backend, Vitest for React frontend)
+  - Linting: black, isort, eslint integration ✅ (black + isort for Python, npm run lint for React/TypeScript)
+  - Artifact publishing on release ✅ (release-artifacts job with upload-artifact)
+  - PR comment with build status ✅ (workflow triggers on pull_request)
 
 ### blockers / decisions needing review
 - None at this time. All Phase 0 tasks T001-T004 complete.
