@@ -38,7 +38,7 @@
   - PR comment with build status ✅ (workflow triggers on pull_project)
 
 ### Current Phase 1 Work
-- [ ] T101: Python FastAPI Core Engine Scaffold — IN_PROGRESS
+- [x] T101: Python FastAPI Core Engine Scaffold — COMPLETE
   - atlas/core/ package structure ✓
   - FastAPI application factory ✓
   - SQLModel/Pydantic v2 and SQLite ✓
@@ -48,6 +48,10 @@
   - /health endpoint ✓
   - Environment variable configuration ✓
   - Tests written and passing ✓
+- [ ] T102: SQLite with FTS5 Database Schema — IN_PROGRESS
+  - Refine schema and migration scripts
+  - Verify FTS5 trigger functionality
+  - Test FTS5 search queries
 
 ### blockers / decisions needing review
 - None at this time. Phase 0 fully complete.

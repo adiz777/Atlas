@@ -103,7 +103,7 @@ Phase 0 tasks are ordered by dependency - each task builds on the previous.
 
 ## Phase 1: Core Engine (Active)
 
-### T101: Python FastAPI Core Engine Scaffold — IN_PROGRESS
+### T101: Python FastAPI Core Engine Scaffold — COMPLETE
 - **Description**: Create the atlas/core/ package and agreed directory structure. Implement a maintainable FastAPI application factory. Add versioned API routers. Implement /health and a database readiness check. Configure SQLModel/Pydantic v2 and SQLite. Enable and verify SQLite FTS5. Set up Alembic migrations. Separate API, database, models and service layers. Add configuration through environment variables with safe defaults. Keep services local-only by default. Add tests for API health, database creation, FTS5 and migrations. Update dependency files and developer documentation.
 - **Dependencies**: All Phase 0 tasks complete (T001-T006); ROADMAP.md as reference; CI/CD baseline operational (.github/workflows/ci.yml)
 - **Acceptance Criteria**:
@@ -112,9 +112,9 @@ Phase 0 tasks are ordered by dependency - each task builds on the previous.
   - SQLite with FTS5 creates functional schema ✓
   - Basic health check endpoint operational ✓
 - **Owner**: Lead Architect / Backend Engineer
-- **Status**: IN_PROGRESS
+- **Status**: COMPLETE
 - **Tags**: fastapi, python, core-engine, sqlmodel, pydantic, alembic, ft s5
-### T102: SQLite with FTS5 Database Schema — PLANNED
+### T102: SQLite with FTS5 Database Schema — IN_PROGRESS
 ### T103: API Versioning and Contract Design — PLANNED
 ### T104: Authentication and Authorization Model — PLANNED
 
