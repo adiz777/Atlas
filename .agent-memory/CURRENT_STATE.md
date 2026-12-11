@@ -36,12 +36,10 @@
 ## Git State
 - **Branch**: master
 - **Remote**: origin (https://github.com/adiz777/Atlas.git)
-- **Last commit**: `5377b9c` — "docs: record T108 commit and verified push state"
-- **Up to date**: yes at the start of T201 — `5377b9c` was pushed to `origin/master`
-  and the remote SHA was verified
-- **Working tree**: T201 is written and verified but **not yet committed** — the
-  desktop client, the contracts package and the composite-auth change are still
-  uncommitted work in the working tree
+- **Last commit**: `72fd09d` — "feat(T201): Tauri 2 desktop scaffold with shared API contracts"
+- **Up to date**: yes — `72fd09d` was pushed to `origin/master` and the remote SHA
+  was verified (`git rev-parse HEAD` == `git rev-parse origin/master`)
+- **Working tree**: clean — T201 is committed, pushed and verified
 
 ## What Exists Now (Phase 1 + Phase 2 code)
 
