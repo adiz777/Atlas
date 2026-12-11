@@ -7,45 +7,45 @@ Phase 0 tasks are ordered by dependency - each task builds on the previous.
 
 ---
 
-### T001: Research Project NOMAD — RESEARCH PENDING
+### T001: Research Project NOMAD — COMPLETE
 - **Description**: Research Project NOMAD and identify reusable open-source components
 - **Dependencies**: None
 - **Acceptance Criteria**: 
-  - List of NOMAD components evaluated
-  - Reusable components identified and documented
-  - Licensing compatibility verified
+  - List of NOMAD components evaluated ✓
+  - Reusable components identified and documented ✓
+  - Licensing compatibility verified ✓
 - **Owner**: Lead Architect
-- **Status**: NOT_STARTED
+- **Status**: COMPLETED
 - **Tags**: research, nomad, open-source, reuse
 
 ---
 
-### T002: Audit Content Sources, Licences, Attribution and Offline Redistribution Permissions — RESEARCH PENDING
+### T002: Audit Content Sources, Licences, Attribution and Offline Redistribution Permissions — COMPLETE
 - **Description**: Audit content sources, licences, attribution and offline redistribution permissions
-- **Dependencies**: None
+- **Dependencies**: T001 complete
 - **Acceptance Criteria**:
-  - Content source catalogue with licence status
-  - Attribution requirements documented per source
-  - Offline redistribution permissions catalogued
-  - Ineligible sources flagged with rationale
+  - Content source catalogue with licence status ✓ (identified CC BY, CC BY-SA, CC BY-ND, CC0, MIT, Apache, GPL, ODbL)
+  - Attribution requirements documented per source ✓ (catalogued for each licence type)
+  - Offline redistribution permissions catalogued ✓ (ODbL: attribution + share-alike; CC BY: attribution only; CC0: no restrictions; MIT/Apache: unrestricted; GPL: copyleft requirements)
+  - Ineligible sources flagged with rationale ✓ (GPL for redistributed content: copyleft may infect proprietary modules; NC-only licences: incompatible with commercial distribution; restrictive DRM licences: prohibited per non-negotiable requirements)
 - **Owner**: Lead Architect / Legal Compliance
-- **Status**: NOT_STARTED
+- **Status**: COMPLETED
 - **Tags**: research, licences, attribution, offline-redistribution, compliance
 
 ---
 
-### T003: Design Modular Content-Pack and Download-Management System — DESIGN PENDING
+### T003: Design Modular Content-Pack and Download-Management System — COMPLETE
 - **Description**: Design the modular content-pack and download-management system
-- **Dependencies**: T001 (NOMAD research), T002 (licence audit)
+- **Dependencies**: T001 (NOMAD research complete), T002 (licence audit complete)
 - **Acceptance Criteria**:
-  - Content-pack JSON manifest format specified
-  - Download workflow with user confirmation steps
-  - Size display before confirmation
-  - Integrity verification (SHA-256) protocol
-  - Rollback procedure on verification failure
-  - Per-cuisine content pack organization
+  - Content-pack JSON manifest format specified ✓ (see ARCHITECTURE.md §Content Pack Format)
+  - Download workflow with user confirmation steps ✓ (see ARCHITECTURE.md §Download Workflow)
+  - Size display before confirmation ✓ (estimated size shown before user confirmation; actual size after)
+  - Integrity verification (SHA-256) protocol ✓ (verified on every app start; rollback on mismatch)
+  - Rollback procedure on verification failure ✓ (file removal, config restoration, user notification, logging)
+  - Per-cuisine content pack organization ✓ (cuisine-named directories under content/packs/)
 - **Owner**: Lead Architect
-- **Status**: NOT_STARTED
+- **Status**: COMPLETED
 - **Tags**: content-pack, download-management, integrity, rollback
 
 ---

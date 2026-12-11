@@ -81,16 +81,135 @@ interface AtlasModule {
 ### Content Pack Format
 
 Content packs are JSON manifests with:
-- `id`: Unique pack identifier
+- `id`: Unique pack identifier (format: `atlas.cuisine-type.v1`, e.g. `atlas.italian.v1`)
 - `name`: Human-readable name
-- `version`: SemVer version
-- `description`: Content description
-- `cuisines`: Array of cuisine types supported
-- `license`: SPDX license identifier
-- `sizeEstimate`: Download size estimate (bytes)
-- `hash`: SHA-256 integrity hash
-- `endpoints`: API endpoints the pack uses
-- `dependencies`: Other pack IDs required
+- `version`: SemVer version (e.g. `1.0.0`)
+- `description`: Human-readable content description
+- `cuisines`: Array of cuisine type strings (e.g. `["italian", "mexican"]`) — users select by cuisine
+- `license`: SPDX license identifier (e.g. `CC_BY_4.0`, `ODbL-1.0`, `MIT`, `CC0-1.0`)
+  - Must be verified before integration (see DECISIONS.md D012)
+  - License metadata stored with each pack in `content/licenses/`
+- `sizeEstimate`: Estimated download size in bytes (integer) — displayed to user before confirmation
+- `hash`: SHA-256 hash of the complete downloaded pack content — integrity verification on every load
+- `sizeActual`: Actual downloaded size in bytes (populated after download, for user visibility)
+- `endpoints`: Array of API endpoints the pack requires, each with:
+  - `method`: HTTP method (GET, POST, etc.)
+  - `path`: URL path relative to API base
+  - `auth`: Authentication requirement (`none`, `bearer`, `api-key`)
+- `dependencies`: Array of other content-pack IDs required by this pack (enables selective update ordering)
+- `releaseDate`: ISO 8601 date string — for update checking and deprecated pack management
+- `url`: Download URL (optional, for initial pack registration; not used for automatic download)
+
+### Download Workflow
+
+The content-pack download workflow is user-initiated and follows these steps:
+
+1. **Pack Discovery**: User browses available content packs via the ATLAS UI (desktop or Android)
+2. **Pack Information**: System displays pack metadata:
+   - Pack name and description
+   - Supported cuisines
+   - License type and attribution requirements
+   - **Estimated download size** (from `sizeEstimate`)
+   - **Estimated storage size** (compressed vs extracted)
+   - Dependencies on other packs
+3. **User Confirmation**: User explicitly confirms the download — this is the critical gate:
+   - "Download [pack name]? [X] MB download, [Y] MB storage"
+   - Options: Confirm, Defer, Cancel
+   - No download proceeds without explicit user confirmation
+4. **Download Initiation**: If confirmed, download begins from the registered URL (or from content pack registry)
+5. **Integrity Verification**: After download completes:
+   - Compute SHA-256 hash of downloaded file
+   - Compare against `hash` field in the pack manifest
+   - If hash matches: proceed to installation
+   - If hash mismatches: show error "Integrity verification failed. Pack may be corrupted." Offer:
+     - Retry download
+     - Report issue
+     - Rollback: remove partially installed pack, restore previous state
+6. **Installation**: If verification succeeds, install the pack content into the user's local content directory
+7. **Storage Display**: After installation, show actual storage size used (`sizeActual`)
+
+### Integrity Verification Protocol
+
+- **Algorithm**: SHA-256 (FIPS 180-4)
+- **Scope**: Hash of the entire downloaded archive/file
+- **Frequency**: On every app start-up, each installed pack's hash is re-verified
+- **Failure Action**: 
+  - If hash mismatch detected: automatic rollback — remove the corrupted pack, restore previous state
+  - User notification: "Content pack integrity check failed. [Pack Name] has been removed."
+  - Log the event for security/audit purposes
+- **Rollback Procedure**:
+  1. Detect hash mismatch on load
+  2. Remove pack files from `content/packs/[id]/`
+  3. Restore any configuration changes the pack made (tracked in pack metadata)
+  4. Notify user via UI toast/notification
+  5. Log event with pack ID, expected hash, actual hash, timestamp
+  6. Continue operation without the failed pack — user can re-download later
+
+### Rollback Procedure on Verification Failure
+
+When integrity verification fails at any point (download, installation, or runtime re-verification):
+
+1. **Immediate**: Stop using the pack; mark it as "corrupted" in the pack index
+2. **File Removal**: Delete the pack's directory from `content/packs/[id]/`
+3. **Configuration Restoration**: If the pack modified any global configuration, restore from backup (maintained in `content/backups/`)
+4. **User Notification**: Display clear message in the UI explaining what happened and offering:
+   - "Re-download [Pack Name]" button
+   - "Learn more about integrity checks" link
+5. **Logging**: Write to persistent log with:
+   - Pack ID and name
+   - Expected SHA-256 hash
+   - Actual computed hash
+   - Timestamp
+   - User action taken (rollback, retry, ignore)
+6. **Continue**: App continues operation without the removed pack
+7. **User-Initiated Re-download**: User can choose to re-download the pack, which re-enters the confirmation workflow (step 3 of Download Workflow)
+
+### Per-Cuisine Content Pack Organization
+
+Content packs are organized by cuisine type to support user selection:
+
+```
+content/
+  packs/
+    italian/
+      manifest.json       # Pack metadata (id, version, description, license, etc.)
+      data/               # Downloaded content files
+      hash.txt            # Expected SHA-256 hash (for quick comparison)
+    mexican/
+      manifest.json
+      data/
+      hash.txt
+    japanese/
+      manifest.json
+      data/
+      hash.txt
+    ...
+```
+
+- Each cuisine directory contains the pack manifest and its data
+- Users can enable/disable entire cuisine categories
+- Packs with no cuisine association are placed in a top-level `misc/` directory
+- Dependencies between packs of different cuisines are tracked in the manifest
+- Update system checks all enabled cuisine packs for updates and prompts user confirmation
+
+### Content Pack Update Workflow
+
+1. **Check**: On app start, scan for newer pack versions (compare `version` field)
+2. **Prompt**: Show user: "Update available for [Pack Name]: [current] → [new]. Download? [X] MB"
+3. **Confirm**: User explicitly confirms the update
+4. **Download**: Enter the download workflow (steps 4-7 above)
+5. **Replace**: On successful verification, replace old pack files with new
+6. **Rollback on Failure**: If verification fails during update, invoke the rollback procedure
+
+### License Verification Before Integration (D012)
+
+Before integrating any content pack:
+1. Check `license` field in manifest against allowed licence list
+2. If license requires attribution: display attribution text in UI
+3. If license is NC (NonCommercial): if ATLAS is operated commercially, flag for review; may require separate licensing
+4. If license is GPL/copyleft: evaluate if copyleft terms are compatible with ATLAS's modular monolith model (DECISIONS.md D004)
+5. If license has redistribution restrictions: verify offline redistribution permissions per audit (T002)
+6. Only after all checks pass: integrate the pack into the application
 
 ### Map Integration
 
