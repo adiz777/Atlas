@@ -1,8 +1,11 @@
-"""Database configuration — SQLModel, SQLite with FTS5, and Alembic integration."""
+"""Database configuration - SQLModel, SQLite with FTS5, and Alembic integration."""
 
 import os
+from datetime import datetime, timezone
 from sqlmodel import SQLModel, create_engine, Session
 from typing import Generator
+
+from atlas.core.db.models import Content  # noqa: F401 - registers Content model metadata
 
 # Re-export SQLModel.metadata for Alembic target_metadata
 metadata = SQLModel.metadata
@@ -39,8 +42,7 @@ def create_db_and_tables() -> None:
 
 
 def _setup_fts5() -> None:
-    """Create FTS5 virtual table and AFTER INSERT trigger for Content."""
-
+    """Create FTS5 virtual table and AFTER INSERT/DELETE/UPDATE trigger for Content."""
     if not os.path.exists("atlas.db"):
         return
 
@@ -53,23 +55,14 @@ def _setup_fts5() -> None:
         if result:
             return  # Already configured
 
-        # Create the FTS5 virtual table
+        # Create the FTS5 virtual table (content table already exists from create_all)
         conn.exec_driver_sql(
             """
             CREATE VIRTUAL TABLE content_fts USING fts5(title, body, content='content');
             """
         )
 
-        # Populate the FTS5 table from existing Content rows
-        conn.exec_driver_sql(
-            """
-            INSERT INTO content_fts(rowid, title, body)
-            SELECT id, title, body FROM content;
-            """
-
-        )
-
-        # Create AFTER INSERT trigger
+        # Create AFTER INSERT trigger (content table already exists from create_all)
         conn.exec_driver_sql(
             """
             CREATE TRIGGER content_ai AFTER INSERT ON content BEGIN
@@ -77,7 +70,6 @@ def _setup_fts5() -> None:
                 VALUES (new.id, new.title, new.body);
             END;
             """
-
         )
 
         # Create AFTER DELETE trigger
@@ -88,7 +80,6 @@ def _setup_fts5() -> None:
                 VALUES ('delete', old.id, old.title, old.body);
             END;
             """
-
         )
 
         # Create AFTER UPDATE trigger
@@ -100,5 +91,13 @@ def _setup_fts5() -> None:
                 INSERT INTO content_fts(rowid, title, body)
                 VALUES (new.id, new.title, new.body);
             END;
+            """
+        )
+
+        # Populate the FTS5 table from existing Content rows (after triggers are created)
+        conn.exec_driver_sql(
+            """
+            INSERT INTO content_fts(rowid, title, body)
+            SELECT id, title, body FROM content;
             """
         )

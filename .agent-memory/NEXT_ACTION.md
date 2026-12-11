@@ -19,13 +19,11 @@ After completing this task, the next agent should:
 1. **Run**: `git status` in `D:\Atlas` — verify working tree is clean
 2. **Run**: `git log --oneline -5` — inspect latest commit history
 3. **Read**: `.agent-memory/CURRENT_STATE.md` — confirm current project state
-4. **Read**: `TASK_QUEUE.md` — confirm T005 status and next task
-5. **Read**: `PROJECT_STATUS.md` — confirm Phase 0 status
-6. **Create**: `.agent-memory/KNOWN_ISSUES.md` — document known risks and blockers
-7. **Create**: First checkpoint in `CHECKPOINTS/` directory
-8. **Create**: Handoff report templates in `HANDOFFS/opencode/` and `HANDOFFS/antigravity/`
-9. **Commit**: All new files to GitHub
-10. **Proceed**: To T006 (CI/CD baseline setup)
+4. **Read**: `TASK_QUEUE.md` — confirm T103 status and next task
+5. **Read**: `PROJECT_STATUS.md` — confirm Phase 1 status
+6. **Create**: First checkpoint in `CHECKPOINTS/` directory (checkpoint-T103-2026-12-11.md)
+7. **Commit**: All new files to GitHub
+8. **Proceed**: To T104 (Authentication and Authorization Model)
 
 ### Expected Outcome
 - All agent continuity files present and populated

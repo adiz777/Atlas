@@ -48,16 +48,14 @@
   - /health endpoint ✓
   - Environment variable configuration ✓
   - Tests written and passing ✓
-- [ ] T102: SQLite with FTS5 Database Schema — IN_PROGRESS
-  - Refine schema and migration scripts
-  - Verify FTS5 trigger functionality
-  - Test FTS5 search queries
+- [x] T102: SQLite with FTS5 Database Schema — COMPLETE
+  - Refine schema and migration scripts ✓
+  - Verify FTS5 trigger functionality ✓
+  - Test FTS5 search queries ✓
 
 ### blockers / decisions needing review
-- None at this time. Phase 0 fully complete.
+- None at this time. Phase 0 and Phase 1 T101-T102 complete.
 
-### Next Steps (Phase 1 T101)
-1. **T101**: Python FastAPI Core Engine Scaffold — create package, app factory, routers, health check, DB, FTS5, Alembic, tests
-2. **T102**: SQLite with FTS5 Database Schema — refine schema, migration scripts
-3. **T103**: API Versioning and Contract Design — design versioned API contracts
-4. **T104**: Authentication and Authorization Model — implement auth system
+### Next Steps (Phase 1)
+1. **T103**: API Versioning and Contract Design — COMPLETE — design versioned API contracts
+2. **T104**: Authentication and Authorization Model — PLANNED — implement auth system

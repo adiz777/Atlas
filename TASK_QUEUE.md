@@ -1,6 +1,6 @@
 # Project ATLAS - TASK_QUEUE.md
 
-## Phase 0: Foundation (Current - IN PROGRESS)
+## Phase 0: Foundation (Current - COMPLETE)
 
 ### Priority Order
 Phase 0 tasks are ordered by dependency - each task builds on the previous.
@@ -114,9 +114,46 @@ Phase 0 tasks are ordered by dependency - each task builds on the previous.
 - **Owner**: Lead Architect / Backend Engineer
 - **Status**: COMPLETE
 - **Tags**: fastapi, python, core-engine, sqlmodel, pydantic, alembic, ft s5
-### T102: SQLite with FTS5 Database Schema — IN_PROGRESS
-### T103: API Versioning and Contract Design — PLANNED
+
+### T102: SQLite with FTS5 Database Schema — COMPLETE
+- **Description**: Refine schema, verify FTS5 trigger behaviour, test search queries, ensure migration consistency, and update project documentation.
+- **Dependencies**: T101 complete; ROADMAP.md as reference
+- **Acceptance Criteria**:
+  - FTS5 virtual table `content_fts` with `content='content'` configuration working ✓
+  - Raw SQL triggers in `_setup_fts5()` being created successfully ✓
+  - Test insert/update/delete trigger behaviour ✓
+  - Test FTS5 full-text search queries and relevance ✓
+  - Alembic migrations capture Content model + FTS5 schema ✓
+  - Test database initialization from clean state ✓
+  - Update task queue, project status, and agent memory ✓
+- **Owner**: Lead Architect / Backend Engineer
+- **Status**: COMPLETE
+- **Tags**: fastapi, python, core-engine, sqlmodel, pydantic, alembic, ft s5
+
+### T103: API Versioning and Contract Design — COMPLETE
+- **Description**: Design versioned API contracts for the ATLAS core engine
+- **Dependencies**: T102 complete
+- **Acceptance Criteria**: 
+  - API versioning strategy defined (URL versioning with /api/{version} prefix) ✓
+  - API contract standards established with backward compatibility policies ✓
+  - Versioned API endpoints documented (v1 and v2 routers) ✓
+  - /api-versions discovery endpoint ✓
+  - v1 and v2 health check endpoints operational ✓
+- **Owner**: Lead Architect / Backend Engineer
+- **Status**: COMPLETE
+- **Tags**: api, versioning, contracts, design
+
 ### T104: Authentication and Authorization Model — PLANNED
+- **Description**: Implement auth system for the ATLAS core engine
+- **Dependencies**: T103 complete
+- **Acceptance Criteria**: 
+  - Auth model designed (strategies, flows, providers)
+  - Authorization model defined (roles, permissions, RBAC)
+- **Owner**: Lead Architect / Backend Engineer
+- **Status**: PLANNED
+- **Tags**: auth, authorization, security
+
+---
 
 ## Phase 2: Desktop (Tauri 2) (Planned)
 
@@ -149,6 +186,7 @@ Phase 0 tasks are ordered by dependency - each task builds on the previous.
 - **SETUP PENDING**: Tooling/infrastructure setup needed
 - **PLANNED**: Scheduled for future execution
 - **IN_PROGRESS**: Currently being implemented
+- **COMPLETE**: Task finished and verified
 
 ---
-*Task queue is authoritative. Phase 0 complete - Phase 1 T101 in progress.*
+*Task queue is authoritative. Phase 0 complete - Phase 1 T101-T102 complete.*
