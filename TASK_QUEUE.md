@@ -191,20 +191,37 @@ Phase 1 tasks are ordered by dependency — each task builds on the previous.
 - **Status**: COMPLETE
 - **Tags**: auth, jwt, bcrypt, security, api-keys, ci-cd, dependencies, quality-gates
 
-### T106: Content Service Layer and Content CRUD API — PLANNED
+### T106: Content Service Layer and Content CRUD API — COMPLETE
 - **Description**: Extract the service layer from the API layer and deliver the first non-health CRUD surface: content records backed by the SQLite FTS5 index. Covers ROADMAP Phase 1 milestone M4 ("Basic content-pack CRUD API endpoints operational").
 - **Dependencies**: T105 complete (auth dependencies now available for protected routes)
+- **Acceptance Criteria**: 
+  - `atlas/core/services/content.py` owns content persistence and FTS5 search, keeping business logic out of the API layer ✓
+  - Versioned CRUD endpoints under `/api/v1/content` (list, get, create, update, delete) and `/api/v2/content` ✓
+  - Pagination, filtering and sorting follow the contract standards in `atlas/core/api/versioning.py` ✓
+  - Write operations require authentication; reads follow the documented policy ✓ (public reads, authenticated writes — D021)
+  - FTS5 search endpoint backed by the `content_fts` virtual table and its sync triggers ✓
+  - Alembic migration covers any schema change; migration history stays clean ✓ (no schema change was needed, so no migration was added)
+  - Service and API tests added; full suite, lint, type and security gates green ✓ (177 tests, 92.04% coverage)
+- **Owner**: Lead Architect / Backend Engineer
+- **Status**: COMPLETE
+- **Tags**: services, content, crud, fts5, api-v1, api-v2
+
+### T107: Content-Pack Manifest and Download Orchestration with Integrity Verification — PLANNED
+- **Description**: Deliver the content-pack lifecycle in the core engine: the pack manifest model, a user-gated download orchestrator, SHA-256 integrity verification and an atomic install-with-rollback. Completes ROADMAP Phase 1 milestone M4 by turning the content CRUD surface into the pack surface that Phase 2 (desktop) and Phase 3 (Android) consume.
+- **Dependencies**: T106 complete (content service, FTS5 index, error envelope and auth policy are in place)
 - **Acceptance Criteria**:
-  - `atlas/core/services/content.py` owns content persistence and FTS5 search, keeping business logic out of the API layer
-  - Versioned CRUD endpoints under `/api/v1/content` (list, get, create, update, delete) and `/api/v2/content`
-  - Pagination, filtering and sorting follow the contract standards in `atlas/core/api/versioning.py`
-  - Write operations require authentication; reads follow the documented policy
-  - FTS5 search endpoint backed by the `content_fts` virtual table and its sync triggers
-  - Alembic migration covers any schema change; migration history stays clean
-  - Service and API tests added; full suite, lint, type and security gates green
+  - Pack manifest model validated against the format in `ARCHITECTURE.md` (id, name, version, description, cuisines, license, `sizeEstimate`, `hash`, `endpoints`), with licence identifiers checked against the SPDX list
+  - Download orchestration is transport-agnostic and testable against a local source — no network fetch of real packs is performed by the test suite or by default at runtime
+  - Explicit user confirmation gate before any download: confirm, defer, pause/resume, retry, cancel and remove are representable states, and no download begins without a confirmed request
+  - SHA-256 verification of the downloaded archive against the manifest `hash`, with a tampered payload proven to fail verification by test
+  - Installation is atomic: a failed or corrupted pack is never half-installed, and rollback removes the partial state and restores the previous pack
+  - Downloaded and installed size are reported (`sizeEstimate` before, `sizeActual` after) so the UI can show the real cost
+  - Offline-first: a missing network source leaves already-installed packs fully usable
+  - Storage and license metadata recorded per pack, with attribution surfaced for display
+  - Full suite, lint, type and security gates green; no large binary assets committed
 - **Owner**: Lead Architect / Backend Engineer
 - **Status**: PLANNED
-- **Tags**: services, content, crud, fts5, api-v1, api-v2
+- **Tags**: content-packs, download, integrity, sha256, rollback, offline-first
 
 ---
 
@@ -257,4 +274,4 @@ Phase 1 tasks are ordered by dependency — each task builds on the previous.
   consumer. Revisit in Phase 2 if a browser-hosted surface appears.
 
 ---
-*Task queue is authoritative. Phase 0 complete — Phase 1 T101-T105 complete, T106 next.*
+*Task queue is authoritative. Phase 0 complete — Phase 1 T101-T106 complete, T107 next.*

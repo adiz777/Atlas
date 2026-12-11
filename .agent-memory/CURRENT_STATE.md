@@ -9,13 +9,14 @@
   - T005: Persistent agent memory, checkpoints, handoffs — COMPLETED
   - T006: CI/CD baseline — COMPLETED (superseded by T105; see T105 below)
 
-- **Phase 1 (Core Engine)**: IN_PROGRESS — T101-T105 complete, T106 next
+- **Phase 1 (Core Engine)**: IN_PROGRESS — T101-T106 complete, T107 next
   - T101: Python FastAPI Core Engine Scaffold — COMPLETE
   - T102: SQLite with FTS5 Database Schema — COMPLETE
   - T103: API Versioning and Contract Design — COMPLETE
   - T104: Authentication and Authorization Model — COMPLETE
   - T105: Production-Grade JWT Authentication and Repository Hardening — COMPLETE
-  - T106: Content Service Layer and Content CRUD API — PLANNED
+  - T106: Content Service Layer and Content CRUD API — COMPLETE
+  - T107: Content-Pack Manifest and Download Orchestration with Integrity Verification — PLANNED
 
 - **Phase 2–5**: PENDING
   - Phase 2 (Desktop Tauri 2) starts once Phase 1 milestones M1-M4 pass
@@ -26,8 +27,8 @@
 ## Git State
 - **Branch**: master
 - **Remote**: origin (https://github.com/adiz777/Atlas.git)
-- **Last commit**: `e828ca8` — "feat(T105): production-grade JWT auth and repository hardening"
-- **Up to date**: Yes — local `master` and `origin/master` both at `e828ca8` (verified after push)
+- **Last commit**: recorded in `git log`; the T106 implementation commit is the most recent entry
+- **Up to date**: see the "GitHub Synchronisation" section below
 - **Working tree**: clean — no uncommitted changes
 
 ## What Exists Now (Phase 1 code)
@@ -40,9 +41,18 @@ atlas/
     app.py                 # application factory, CORS opt-in, /api-versions
     config.py              # Settings, get_settings(), fail-safe production startup
     api/
+      __init__.py
+      errors.py            # contract error envelope + exception handlers
+      content.py           # shared content router (v1/v2) + wire schemas
       versioning.py        # contract standards + compatibility policy
-      v1/health.py
-      v2/health.py
+      v1/
+        __init__.py
+        health.py
+        content.py          # router = build_content_router("v1")
+      v2/
+        __init__.py
+        health.py
+        content.py          # router = build_content_router("v2", include_extras=True)
     db/
       base.py              # engine, session dependency, FTS5 setup
       models.py            # Content, User, RoleAssignment, ApiKey, RevokedToken
@@ -52,13 +62,14 @@ atlas/
       dependencies.py      # JWT issue/verify, revocation, API keys, with_scopes
       auth_routes.py       # /auth/* endpoints
     services/
-      __init__.py          # empty — service layer is T106
+      __init__.py          # exports the content service interface
+      content.py           # persistence, validation, tags, pagination, FTS5 search
 migrations/
   env.py                   # env-aware Alembic environment
   versions/47f279b1d2cb_initial_schema.py
 tests/
   conftest.py, test_health.py, test_auth.py, test_api_keys.py,
-  test_fts5.py, test_migrations.py, test_config.py
+  test_fts5.py, test_migrations.py, test_config.py, test_content.py
 ```
 
 ## Authentication: Current Reality (T104 → T105)
@@ -76,30 +87,50 @@ existed at all. T105 replaced it with a real implementation:
 - Roles resolved from the database per request — role changes apply immediately
 - Production refuses to start without an explicit ≥32-character `ATLAS_SECRET_KEY`
 
-## Verification Snapshot (T105)
+## Content Surface: Current Reality (T106)
+
+- The service layer (`atlas/core/services/content.py`) owns persistence and search and
+  imports **no FastAPI**; it raises typed domain errors carrying `status_code` + `code`
+- One router implementation serves both versions, so v1 and v2 can only differ by
+  additions — v2 adds `/content/stats` and `/content/tags` (D023)
+- Versioned routes answer failures with `{"error": {"code", "message"}}`; the `/auth`
+  surface keeps FastAPI's `{"detail": ...}` body (D020)
+- Reads are public; writes require an authenticated user (D021)
+- Search uses the FTS5 `content_fts` virtual table with each term quoted as a phrase,
+  and falls back to an escaped `LIKE` scan when FTS5 is unavailable
+- Tags are stored comma-separated, lower-cased, de-duplicated and sorted; the tag
+  filter is token-exact
+- `content_fts` has exactly two idempotent owners: the runtime bootstrap in
+  `db/base.py` and the Alembic baseline migration (D022)
+
+## Verification Snapshot (T106)
 | Gate | Command | Result |
 |------|---------|--------|
-| Tests + coverage | `pytest --cov=atlas` | **105 passed**, 91.03% coverage (threshold 70%) |
+| Tests + coverage | `pytest --cov=atlas` | **177 passed**, 92.04% coverage (threshold 70%) |
 | Lint | `ruff check .` | All checks passed |
-| Format | `ruff format --check .` | 42 files already formatted |
-| Types | `mypy atlas tests` | Success: no issues found in 25 source files |
+| Format | `ruff format --check .` | 50 files already formatted |
+| Types | `mypy atlas tests` | Success: no issues found in 32 source files |
 | Security | `bandit -c pyproject.toml -r atlas -q` | Exit 0, no issues |
 | Migrations | `alembic upgrade head` → `downgrade base` → `upgrade head` | Clean round trip, head `47f279b1d2cb` |
 
 ## Agent Memory Files
 - `.agent-memory/CURRENT_STATE.md` — this file ✓
-- `.agent-memory/NEXT_ACTION.md` — ✅ Updated for T106
-- `.agent-memory/KNOWN_ISSUES.md` — ✅ Updated with the T105 audit findings and resolutions
-- `CHECKPOINTS/` — ✅ checkpoint-T105-2026-12-11.md created
-- `HANDOFFS/opencode/` — ✅ handoff report for T105
+- `.agent-memory/NEXT_ACTION.md` — ✅ Updated for T107
+- `.agent-memory/KNOWN_ISSUES.md` — ✅ I01, I02 and I03 resolved by T106
+- `CHECKPOINTS/` — ✅ checkpoint-T106-2026-12-11.md created
+- `HANDOFFS/opencode/` — ✅ handoff report for T106
 
 ## Next Autonomous Task
-- **T106**: Content Service Layer and Content CRUD API
-  - Extract `atlas/core/services/content.py` so business logic leaves the API layer
-  - Deliver versioned CRUD endpoints under `/api/v1/content` and `/api/v2/content`
-  - Pagination, filtering and sorting per `atlas/core/api/versioning.py`
-  - FTS5-backed search endpoint
-  - ROADMAP Phase 1 milestone M4
+- **T107**: Content-Pack Manifest and Download Orchestration with Integrity Verification
+  - Pack manifest model validated against the `ARCHITECTURE.md` format, with SPDX
+    licence identifiers checked
+  - User-gated download orchestration: confirm, defer, pause/resume, retry, cancel,
+    remove — no download begins without a confirmed request
+  - SHA-256 verification against the manifest `hash`, with a tampered payload proven
+    to fail
+  - Atomic install with rollback: a failed pack is never half-installed
+  - Transport-agnostic and testable against a local source — no real pack downloads
+  - ROADMAP Phase 1 milestone M4 completion
 
 ## Author
 Lead Architect / OpenCode Agent Session

@@ -104,7 +104,7 @@ A comprehensive phased roadmap for the ATLAS offline-first platform, covering ar
 - **M1**: Core FastAPI app runs with `uvicorn atlas.core.app:app --reload` ✓
 - **M2**: API OpenAPI spec generated and valid ✓
 - **M3**: SQLite schema created and FTS5 functional ✓
-- **M4**: Basic content-pack CRUD API endpoints operational ⏳ (in progress — T106/T107)
+- **M4**: Basic content-pack CRUD API endpoints operational ⏳ (in progress — T106 done, T107 remaining)
 - **Go/no-go**: All M1-M4 pass; proceed to Phase 2
 
 ### Phase 1 Task Status
@@ -115,7 +115,8 @@ A comprehensive phased roadmap for the ATLAS offline-first platform, covering ar
 | T103 | API Versioning and Contract Design | ✅ COMPLETE |
 | T104 | Authentication and Authorization Model | ✅ COMPLETE |
 | T105 | Production-Grade JWT Authentication and Repository Hardening | ✅ COMPLETE |
-| T106 | Content Service Layer and Content CRUD API | ⏳ PLANNED |
+| T106 | Content Service Layer and Content CRUD API | ✅ COMPLETE |
+| T107 | Content-Pack Manifest and Download Orchestration with Integrity Verification | ⏳ PLANNED |
 
 ### Exit Criteria
 - Core API operational with versioned endpoints
@@ -123,6 +124,10 @@ A comprehensive phased roadmap for the ATLAS offline-first platform, covering ar
 - Test suite passing on CI
 - Authentication and authorization live and verified against the database
   (not a placeholder identity) — added after T105
+- Content CRUD API operational with contract error envelope, pagination and FTS5
+  search — added after T106
+- Content-pack download orchestration with SHA-256 verification and rollback —
+  added after T107
 
 ---
 

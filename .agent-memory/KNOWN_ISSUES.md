@@ -9,11 +9,15 @@ No active known issues. All T001-T006 tasks completed successfully.
 ### Active Issues
 | ID | Issue | Status | Mitigation Notes |
 |----|-------|--------|-----------------|
-| I01 | API error envelope not implemented — the contract standards specify `{"error": {"code", "message"}}`, but FastAPI emits `{"detail": ...}` | Open | Add an exception handler in `atlas/core/app.py` during T106, or record the deviation in `DECISIONS.md`. Do not let the two drift silently. |
-| I02 | Content read/write auth policy is undefined — the roadmap does not state whether content reads are public | Open | Default: reads open, writes authenticated. Record the decision in `DECISIONS.md` when T106 closes. |
-| I03 | `content_fts` has two owners — created at runtime by `atlas/core/db/base.py` and by the Alembic migration | Open | Both must stay idempotent and in sync. T106 must not add a third owner. |
 | I04 | Revoked-token rows are never pruned | Open (low severity) | `revoked_tokens.expires_at` is populated, so a periodic prune job can delete expired rows. Not yet scheduled. |
 | I05 | `get_api_key` writes `last_used_at` on every request | Open (low severity) | Correct but chatty on SQLite. Consider throttling the write to once per minute if API-key traffic becomes high. |
+
+### Resolved in T106
+| ID | Issue | Status | Resolution |
+|----|-------|--------|------------|
+| I01 | API error envelope not implemented — the contract standards specify `{"error": {"code", "message"}}`, but FastAPI emits `{"detail": ...}` | Resolved | T106 added `atlas/core/api/errors.py`: the envelope is installed for `/api/v1` and `/api/v2` only, while `/auth` keeps FastAPI's default body so the T105 auth contract is preserved. Recorded as D020. |
+| I02 | Content read/write auth policy is undefined — the roadmap does not state whether content reads are public | Resolved | T106 implemented public reads and authenticated writes via `with_scopes(UserRole.AUTHENTICATED)`, and recorded the policy in D021. |
+| I03 | `content_fts` has two owners — created at runtime by `atlas/core/db/base.py` and by the Alembic migration | Resolved | T106 confirmed exactly two idempotent owners and added no third; the ownership rule is recorded in D022 and both paths are still exercised by the tests. |
 
 ### Resolved in T105
 | ID | Issue | Status | Resolution |
@@ -36,7 +40,7 @@ No active known issues. All T001-T006 tasks completed successfully.
 ### Assumed Risks
 | ID | Risk | Status | Mitigation Notes |
 |----|------|--------|-----------------|
-| R01 | SQLite FTS5 relevance ranking issues | Assumed | Prototype search queries early; document limitations in ARCHITECTURE.md |
+| R01 | SQLite FTS5 relevance ranking issues | Assumed (partly addressed in T106) | FTS5 results are ordered by `content_fts.rank` (bm25). The portable `LIKE` fallback has no relevance ranking and orders by row id, so results are less precise on backends without FTS5. Documented in `ARCHITECTURE.md`. |
 | R02 | Alembic migration conflicts | Assumed | Squash migrations; squash branches before merge; keep migration history clean |
 | R12 | A shared signing key across desktop and mobile clients | Assumed | The desktop and Android clients talk to the local core service, so the key never leaves the machine. Revisit when a remote tier is added. |
 | R13 | HS256 key distribution if a home-server tier is added | Assumed | Re-evaluate RS256/EdDSA at that point; recorded as an open question in D013. |

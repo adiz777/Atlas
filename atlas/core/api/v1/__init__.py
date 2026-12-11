@@ -2,10 +2,13 @@
 
 Each router module under this package is included in
 *atlas.core.app* with a `/api/v1` prefix.
+
+Available routers:
+- health: `/api/v1/health` — Health check endpoint
+- content: `/api/v1/content` — Content CRUD and full-text search
 """
 
-# Include all v1 sub-routers directly in the package init
+from .content import router as content_router
 from .health import router as health_router
 
-# Wire the v1 router into the package namespace so the app can include it
-api_v1_router = health_router  # reuse the health router as the v1 API router
+__all__ = ["content_router", "health_router"]

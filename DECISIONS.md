@@ -218,3 +218,52 @@ Each entry includes the decision, alternatives considered, and the rationale.
   - The downgrade is exercised in CI, so a broken rollback is caught before it is needed
 - **Date**: 2026-12-11
 - **Author**: Lead Architect
+
+### D020: Contract Error Envelope Scoped to the Versioned API
+- **Decision**: Versioned endpoints under `/api/v1` and `/api/v2` answer every failure with the contract envelope `{"error": {"code", "message"}}`. The `/auth` surface keeps FastAPI's default `{"detail": ...}` body. The bridge lives in `atlas/core/api/errors.py`.
+- **Alternatives**: Rewrite the `/auth` responses to the new envelope, apply the envelope to every route including `/auth` and `/health`, leave the contract standards as an unimplemented aspiration and record the deviation
+- **Rationale**:
+  - `atlas/core/api/versioning.py` (T103) specifies the envelope; leaving it unimplemented is silent contract drift, which is exactly what the standards forbid
+  - T105 shipped the `/auth` contract and 14 test assertions against `{"detail": ...}`; rewriting it in T106 would have broken a published contract for no functional gain
+  - Scoping by URL prefix keeps the versioned contract enforceable while leaving the pre-existing surface untouched — the two surfaces do not drift apart silently, they are explicitly partitioned
+  - Routing by prefix means a future `/api/v3` must be added to `VERSIONED_API_PREFIXES` deliberately, rather than inheriting the contract by accident
+- **Consequence**: `ApiError` carries a machine-readable `code` alongside the HTTP status, so a client can branch on `ERR_CONTENT_NOT_FOUND` rather than parsing a message string
+- **Resolves**: I01
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D021: Content Reads Are Public, Content Writes Require Authentication
+- **Decision**: Content read endpoints (`list`, `get`, `search`, and the v2-only `stats` and `tags`) are reachable without credentials. Content write endpoints (`create`, `update`, `delete`) require an authenticated user via `Depends(with_scopes(UserRole.AUTHENTICATED))`.
+- **Alternatives**: Require authentication for every content route, require authentication for reads only when the engine is bound to a non-localhost address, leave the policy unstated
+- **Rationale**:
+  - ATLAS is an offline-first, single-user-on-own-machine platform: the desktop and Android clients render content locally, and requiring a token to read local content would add ceremony without adding confidentiality
+  - The write path is the one that mutates shared state, so it is the one that needs the identity trail — attribution, revocation and auditability all flow from the authenticated user
+  - `with_scopes` is a dependency *factory*, so the policy is declared once at the route and can be tightened per route later (e.g. editor-only updates) without touching the service layer
+  - Stating the policy explicitly means a future remote/home-server tier can tighten reads in one place instead of discovering an undocumented assumption
+- **Consequence**: The policy is enforced by the route definitions, not by the service layer, so the service remains usable by any trusted local caller
+- **Resolves**: I02
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D022: The FTS5 Index Has Exactly Two Owners
+- **Decision**: The `content_fts` virtual table and its three sync triggers are created by exactly two idempotent owners: the runtime bootstrap in `atlas/core/db/base.py` and the Alembic baseline migration. No third owner is introduced.
+- **Alternatives**: Add a dedicated FTS5 migration separate from the baseline, let the service layer create the index on demand, drop the runtime bootstrap and rely on Alembic exclusively
+- **Rationale**:
+  - The runtime bootstrap covers developer workflows where `create_db_and_tables()` runs without a migration step; the migration covers deployed and migrated databases. Both paths are real, so both must provision the index
+  - A third owner would make it possible for three code paths to disagree about the trigger definitions, and FTS5 drift is silent — search returns stale or empty results with no error
+  - Keeping the definitions in one place per owner, and keeping both idempotent, means running either owner twice is harmless
+- **Consequence**: Changes to the FTS5 schema must be applied to both owners in the same change, and the migration round trip in CI keeps them honest
+- **Resolves**: I03
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D023: The Content Service Layer Has No Framework Dependencies
+- **Decision**: `atlas/core/services/content.py` owns content persistence, validation, tag handling, pagination, sorting and FTS5 search. It imports no FastAPI, no HTTP types and no request/response schemas. It raises typed domain errors carrying a `status_code` and a machine-readable `code`, and the API layer translates those into HTTP responses.
+- **Alternatives**: Put persistence and search in the route handlers, let the service raise `HTTPException` directly, split the logic across a repository and a service
+- **Rationale**:
+  - The desktop client, the Android client and any future local tool need the same content rules; a service that raises `HTTPException` cannot be called from outside HTTP without dragging in a framework it does not use
+  - The service raises a domain error and the API maps it — there is exactly one place where a domain error becomes a wire response, so the status/code mapping cannot drift between routes
+  - A single service module is sufficient at this size. A repository/service split would add an indirection layer that currently carries no independent decision
+- **Consequence**: The service is directly testable without a `TestClient`, which is how `tests/test_content.py` covers the business rules
+- **Date**: 2026-12-11
+- **Author**: Lead Architect

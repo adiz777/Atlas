@@ -16,9 +16,16 @@ Project ATLAS follows a **modular monolith** architecture where:
 atlas/
   ├─ core/                   # Core engine (Python FastAPI)
   │   ├─ api/                # Versioned API endpoints (/v1, /v2)
+  │   │   ├─ errors.py       # Contract error envelope + exception handlers
+  │   │   ├─ content.py      # Shared content router (mounted at v1 and v2)
+  │   │   ├─ versioning.py   # Contract standards + compatibility policy
+  │   │   ├─ v1/             # v1 routers (health, content)
+  │   │   └─ v2/             # v2 routers (health, content, content extras)
   │   ├─ db/                 # Database layer (SQLite FTS5, optional PostgreSQL)
   │   ├─ models/             # Pydantic/SQLModel models
-  │   └─ services/           # Business logic services
+  │   ├─ security/           # JWT issuance, RBAC, API keys, /auth routes
+  │   └─ services/           # Business logic services (framework-free)
+  │       └─ content.py      # Content persistence, validation and FTS5 search
   ├─ desktop/                # Tauri 2 desktop application (React + TS)
   │   ├─ src/               # Frontend source
   │   └─ tauri/             # Tauri backend configuration
@@ -105,6 +112,33 @@ Protected route
 Authentication routes live under `/auth` and are mounted outside the `/api/{version}`
 prefix: they are the credential-issuing surface, not versioned business API. Business
 endpoints under `/api/v1` and `/api/v2` consume the tokens these routes issue.
+
+#### Content Service and Content API (T106)
+
+```
+HTTP request
+  └─ /api/v{1,2}/content...   (atlas/core/api/content.py — thin)
+     ├─ validates the request (Pydantic) and the query contract
+     ├─ translates domain errors into the contract error envelope
+     └─ calls the service (atlas/core/services/content.py — no FastAPI import)
+        ├─ validates content, normalises tags, enforces pagination/sort/filter rules
+        ├─ persists through SQLModel against the `content` table
+        ├─ searches the `content_fts` virtual table (FTS5 `MATCH`)
+        └─ falls back to an escaped `LIKE` scan when FTS5 is unavailable
+```
+
+| Concern | Mechanism | Reference |
+|---------|-----------|-----------|
+| Layering | Service imports no FastAPI; it raises domain errors carrying `status_code` + `code`, and the API layer maps them to HTTP | D023 |
+| Version drift | One `build_content_router(api_version, include_extras=False)` implementation; v1 and v2 are the same router with additive extras only | D020 |
+| Error contract | `{"error": {"code", "message"}}` under `/api/v1` and `/api/v2`; `/auth` keeps FastAPI's `{"detail": ...}` | D020 |
+| Read policy | Reads are public; writes require an authenticated user | D021 |
+| Pagination | `{page, per_page, total, items}`; `per_page` bounded by the service constant | D023 |
+| Sorting | `sort=id|title|created_at` with `order=asc|desc`, validated against an allow-list | D023 |
+| Tag filter | Comma-separated tags, lower-cased, de-duplicated and sorted; the filter is token-exact, so `pl` does not match `plain` | D023 |
+| Search injection | Each search term is quoted as an FTS5 phrase, so user input cannot alter the query structure; the fallback `LIKE` pattern escapes `\`, `%` and `_` | D023 |
+| Field selection | `?fields=id,title` omits unselected fields instead of returning them as null | D023 |
+| FTS5 ownership | Exactly two idempotent owners: the runtime bootstrap in `db/base.py` and the Alembic baseline migration | D022 |
 
 ### Module Boundaries & Interfaces
 

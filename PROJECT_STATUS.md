@@ -7,7 +7,7 @@
 - Git repository initialized ✓
 - Core documentation created ✓
 - Phase 0 research complete ✓
-- Phase 1 core engine: T101-T105 complete, T106 next ✓
+- Phase 1 core engine: T101-T106 complete, T107 next ✓
 
 ### Completed Work
 - [x] Workspace directory inspection and initialization
@@ -16,7 +16,7 @@
 - [x] AGENTS.md created with permanent development instructions
 - [x] PROJECT_STATUS.md created with phase tracking
 - [x] ARCHITECTURE.md created with modular monolith design
-- [x] DECISIONS.md created with key architectural decisions recorded (D001-D019)
+- [x] DECISIONS.md created with key architectural decisions recorded (D001-D023)
 - [x] TASK_QUEUE.md created with prioritized task queue for all phases
 - [x] Initial commit pushed to GitHub origin master
 - [x] T001: Research Project NOMAD — evaluation complete
@@ -71,21 +71,33 @@
   - Repository repairs: malformed module filenames, broken package `__init__.py` files, tracked `__pycache__` ✓
   - CI repaired and hardened: ruff format/lint, mypy, bandit, pytest+coverage, migration job ✓
   - 105 tests passing; 91% statement coverage on `atlas` ✓
+- [x] T106: Content Service Layer and Content CRUD API — COMPLETE
+  - `atlas/core/services/content.py` owns persistence, validation, tag handling, pagination, sorting and FTS5 search ✓
+  - Service layer imports no FastAPI and raises typed domain errors carrying `status_code` + `code` (D023) ✓
+  - One shared router implementation (`build_content_router`) mounted at `/api/v1` and `/api/v2` so the versions cannot drift ✓
+  - Endpoints: list, get, create, update, delete, search — plus v2-only `stats` and `tags` (additive only) ✓
+  - Pagination envelope `{page, per_page, total, items}`, `sort=field&order=asc|desc`, tag filter and creation-window filter ✓
+  - `?fields=id,title` selection omits unselected fields rather than nulling them ✓
+  - Writes require authentication via `with_scopes(UserRole.AUTHENTICATED)`; reads are public (D021) ✓
+  - Contract error envelope `{"error": {"code", "message"}}` implemented for `/api/v1` and `/api/v2` (D020) ✓
+  - FTS5 `MATCH` built from quoted phrases so user input cannot alter the query structure; portable `LIKE` fallback with escaped wildcards ✓
+  - Tags normalised to lower-case, de-duplicated, sorted; tag filter is token-exact ✓
+  - No schema change was required, so the Alembic history was left untouched ✓
+  - 177 tests passing; 92.04% statement coverage on `atlas` ✓
 
-### Verification Snapshot (T105)
+### Verification Snapshot (T106)
 | Gate | Command | Result |
 |------|---------|--------|
-| Tests + coverage | `pytest --cov=atlas` | 105 passed, 91.03% coverage (threshold 70%) |
+| Tests + coverage | `pytest --cov=atlas` | **177 passed**, 92.04% coverage (threshold 70%) |
 | Lint | `ruff check .` | All checks passed |
-| Format | `ruff format --check .` | 42 files already formatted |
-| Types | `mypy atlas tests` | Success: no issues found in 25 source files |
+| Format | `ruff format --check .` | 50 files already formatted |
+| Types | `mypy atlas tests` | Success: no issues found in 32 source files |
 | Security | `bandit -c pyproject.toml -r atlas -q` | Exit 0, no issues |
 | Migrations | `alembic upgrade head` → `downgrade base` → `upgrade head` | Clean round trip, head `47f279b1d2cb` |
 
 ### Blockers / Decisions Needing Review
-- None. No approval-required actions are outstanding for T101-T105.
+- None. No approval-required actions are outstanding for T101-T106.
 
 ### Next Steps (Phase 1)
-1. **T106**: Content Service Layer and Content CRUD API — PLANNED — extract the service layer and deliver the first non-health CRUD surface (ROADMAP Phase 1 milestone M4)
-2. **T107**: Content-Pack Download Orchestration and Integrity Verification — PLANNED — Phase 1 milestone M4 completion
-3. Phase 2 (Desktop Tauri 2) starts once Phase 1 milestones M1-M4 pass
+1. **T107**: Content-Pack Manifest and Download Orchestration with Integrity Verification — PLANNED — completes ROADMAP Phase 1 milestone M4
+2. Phase 2 (Desktop Tauri 2) starts once Phase 1 milestones M1-M4 pass
