@@ -27,8 +27,9 @@
 ## Git State
 - **Branch**: master
 - **Remote**: origin (https://github.com/adiz777/Atlas.git)
-- **Last commit**: recorded in `git log`; the T106 implementation commit is the most recent entry
-- **Up to date**: see the "GitHub Synchronisation" section below
+- **Last commit**: `3475ea9` — "feat(T106): content service layer and content CRUD API"
+- **Up to date**: yes — `git rev-parse origin/master` == `git rev-parse HEAD` == `3475ea9`
+  (verified after push)
 - **Working tree**: clean — no uncommitted changes
 
 ## What Exists Now (Phase 1 code)
