@@ -241,9 +241,9 @@ def build_user_summary(session: Session, user: User) -> UserSummary:
 # --- Authentication Dependencies ---
 
 
-async def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Security(bearer_scheme),
-    session: Session = Depends(get_session),
+async def _resolve_bearer_user(
+    credentials: HTTPAuthorizationCredentials | None,
+    session: Session,
 ) -> UserSummary:
     """Resolve the authenticated user from a Bearer token.
 
@@ -286,6 +286,20 @@ async def get_current_user(
     return build_user_summary(session, user)
 
 
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Security(bearer_scheme),
+    session: Session = Depends(get_session),
+) -> UserSummary:
+    """Resolve the authenticated user from a Bearer token.
+
+    This dependency is deliberately Bearer-only: the ``/auth`` surface
+    manages the token lifecycle (logout, password change) and therefore needs
+    the token's own claims. Use [`get_authenticated_user`] for the versioned
+    API, which also accepts an API key.
+    """
+    return await _resolve_bearer_user(credentials, session)
+
+
 async def get_current_user_claims(
     credentials: HTTPAuthorizationCredentials | None = Security(bearer_scheme),
     session: Session = Depends(get_session),
@@ -306,11 +320,8 @@ async def get_current_user_claims(
     return claims
 
 
-async def get_api_key(
-    api_key: str | None = Security(api_key_header),
-    session: Session = Depends(get_session),
-) -> UserSummary:
-    """Authenticate via an API key supplied in the ``X-API-Key`` header.
+async def _resolve_api_key_user(api_key: str | None, session: Session) -> UserSummary:
+    """Resolve the authenticated user from an API key.
 
     The key is looked up by its non-secret prefix and verified with a
     constant-time comparison against the stored hash. Raises 401 for any
@@ -357,6 +368,43 @@ async def get_api_key(
     return build_user_summary(session, user)
 
 
+async def get_api_key(
+    api_key: str | None = Security(api_key_header),
+    session: Session = Depends(get_session),
+) -> UserSummary:
+    """Authenticate via an API key supplied in the ``X-API-Key`` header.
+
+    The key is looked up by its non-secret prefix and verified with a
+    constant-time comparison against the stored hash. Raises 401 for any
+    missing, unknown, revoked or expired key.
+    """
+    return await _resolve_api_key_user(api_key, session)
+
+
+async def get_authenticated_user(
+    credentials: HTTPAuthorizationCredentials | None = Security(bearer_scheme),
+    api_key: str | None = Security(api_key_header),
+    session: Session = Depends(get_session),
+) -> UserSummary:
+    """Resolve the caller from either a Bearer token or an API key.
+
+    The versioned API (``/api/v1``, ``/api/v2``) is consumed by two very
+    different kinds of client: a browser session that holds a JWT, and the
+    native desktop client that holds a long-lived API key in the operating
+    system's credential store. Both authenticate to the same routes with the
+    same authority — the roles of the account the credential belongs to.
+
+    A presented Bearer token always wins: if it is present but invalid the
+    request is rejected rather than silently falling back to an API key, so
+    a stale token can never be masked by a valid key.
+    """
+    if credentials is not None and credentials.credentials:
+        return await _resolve_bearer_user(credentials, session)
+    if api_key:
+        return await _resolve_api_key_user(api_key, session)
+    raise _unauthorized("Not authenticated")
+
+
 # --- Authorization Dependencies ---
 
 
@@ -399,6 +447,10 @@ def check_scopes(
 def with_scopes(*scopes: str) -> Callable[..., UserSummary]:
     """Create a dependency that enforces the given scopes.
 
+    The dependency accepts either credential form — a Bearer token or an
+    ``X-API-Key`` header — because the versioned API is consumed by browser
+    sessions and by native clients alike.
+
     Usage:
         @app.get("/admin")
         async def admin_endpoint(
@@ -409,7 +461,7 @@ def with_scopes(*scopes: str) -> Callable[..., UserSummary]:
     required = list(scopes)
 
     def dependency(
-        current_user: UserSummary = Depends(get_current_user),
+        current_user: UserSummary = Depends(get_authenticated_user),
     ) -> UserSummary:
         return check_scopes(current_user, required)
 

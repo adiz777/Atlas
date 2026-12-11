@@ -15,6 +15,7 @@ from atlas.core.security.dependencies import (
     create_access_token,
     decode_access_token,
     get_api_key,
+    get_authenticated_user,
     get_current_user,
     with_scopes,
 )
@@ -51,6 +52,7 @@ __all__ = [
     "create_access_token",
     "decode_access_token",
     "get_api_key",
+    "get_authenticated_user",
     "get_current_user",
     "router",
     "with_scopes",

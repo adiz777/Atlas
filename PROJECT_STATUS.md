@@ -1,13 +1,14 @@
 # Project ATLAS - PROJECT_STATUS.md
 
-## Current Phase: CORE ENGINE (Phase 1)
+## Current Phase: DESKTOP (Phase 2)
 
 ### Overall Status: IN_PROGRESS
 - Workspace initialized ✓
 - Git repository initialized ✓
 - Core documentation created ✓
 - Phase 0 research complete ✓
-- Phase 1 core engine: T101-T108 complete, Phase 2 (desktop) next ✓
+- Phase 1 core engine: T101-T108 complete ✓
+- Phase 2 desktop: T201 complete, T202 next ✓
 
 ### Completed Work
 - [x] Workspace directory inspection and initialization
@@ -16,7 +17,7 @@
 - [x] AGENTS.md created with permanent development instructions
 - [x] PROJECT_STATUS.md created with phase tracking
 - [x] ARCHITECTURE.md created with modular monolith design
-- [x] DECISIONS.md created with key architectural decisions recorded (D001-D031)
+- [x] DECISIONS.md created with key architectural decisions recorded (D001-D037)
 - [x] TASK_QUEUE.md created with prioritized task queue for all phases
 - [x] Initial commit pushed to GitHub origin master
 - [x] T001: Research Project NOMAD — evaluation complete
@@ -114,19 +115,48 @@
   - Additive Alembic migration `d5b9c3e2f8a4` adds `content_packs.installed_hash`, `content_packs.enabled` (+ index) and the `cuisine_preferences` table, with a working downgrade ✓
   - 313 tests passing; 92.12% statement coverage on `atlas` ✓
 
-### Verification Snapshot (T108)
+### Current Phase 2 Work
+- [x] T201: Tauri 2 Project Scaffold — COMPLETE
+  - The desktop application lives in `desktop/` at the repository root — the React front end in `desktop/src/`, the Rust crate in `desktop/src-tauri/` (D032) ✓
+  - `desktop/src-tauri/` is a library-plus-binary crate: `atlas_desktop_lib` so the integration tests link it without the Windows subsystem entry point ✓
+  - The Tauri window configuration sets a strict CSP, disables the asset protocol and points `frontendDist` at `../dist` ✓
+  - The capabilities file grants `core:default` **only** — the webview has no permission to run a process, and the crate carries no `tauri-plugin-shell` dependency at all ✓
+  - Secure IPC: exactly eight Tauri commands (`core_health`, `pack_status`, `pack_cuisines`, `startup_verification`, `core_base_url`, `core_engine_start`, `core_engine_stop`); no command accepts a URL, path, route or shell fragment, and the Rust side holds the route allow-list ✓
+  - The core engine is spawned from Rust with `std::process::Command`: a fixed argument template (`-m uvicorn atlas.core.app:app --host 127.0.0.1 --port <port>`) assembled one argument per call, and an environment cleared with `env_clear()` and repopulated from two explicit allow-lists (D035) ✓
+  - The base URL is loopback-only `http://` — `127.0.0.1`, `::1` or `localhost`; any other scheme, host, credential, query or fragment is refused before a connection is made, and `reqwest` is built with no TLS feature (D036) ✓
+  - The API key is resolved in Rust from `ATLAS_DESKTOP_API_KEY` first and from the OS-native credential store second, wrapped in a `SecretString` whose `Debug`/`Display` are opaque, attached as `X-API-Key`, and never returned to the webview or logged (D034) ✓
+  - The versioned API accepts either a Bearer JWT or an `X-API-Key` header through a new composite dependency `get_authenticated_user`; a presented-but-invalid Bearer token is rejected rather than falling back to a valid key, and the `/auth` lifecycle surface stays Bearer-only (D037) ✓
+  - The shared contract lives in `packages/api-contracts/`: the committed `openapi.json`, the TypeScript types generated from it, and a hand-written surface with the error envelope and the route constants; `check_drift.py` fails when the committed document no longer matches the server (D033) ✓
+  - The repository root is an npm workspace (`packages/*` and `desktop`); `package-lock.json` is committed and `npm ci` is reproducible ✓
+  - The front end drives one ordered launch sequence — `coreEngineStart` → `coreHealth` → `startupVerification` → `packStatus` → `packCuisines` — and each step reports independently ✓
+  - The start-up integrity sweep is invoked by the desktop client on launch, through `POST /api/v1/content-packs/startup-verification`; this closes R14 ✓
+  - The release binary builds (`atlas-desktop.exe`, 4,685,824 bytes) and the front end builds (`dist/index.html` 0.44 kB, CSS 5.45 kB, JS 230.47 kB / 71.02 kB gzip) ✓
+  - The live contract against a running core engine is proven, not assumed: the authenticated read and the unauthenticated rejection both pass against a real engine ✓
+  - CI gained a contract-drift job and a desktop job (lint, typecheck, Vitest, build, cargo fmt, cargo clippy, cargo test) on `windows-latest` and `macos-latest` ✓
+  - 322 Python tests; 17 Vitest tests; 13 Rust tests — all green ✓
+
+### Verification Snapshot (T201)
 | Gate | Command | Result |
 |------|---------|--------|
-| Tests + coverage | `pytest --cov=atlas` | **313 passed**, 92.12% coverage (threshold 70%) |
+| Tests + coverage | `pytest --cov=atlas` | **322 passed**, 92.37% coverage (threshold 70%) |
 | Lint | `ruff check .` | All checks passed |
 | Format | `ruff format --check .` | All files already formatted |
-| Types | `mypy atlas tests` | Success: no issues found in 39 source files |
+| Types | `mypy atlas tests` | Success: no issues found in 40 source files |
 | Security | `bandit -c pyproject.toml -r atlas -q` | Exit 0, no issues |
-| Migrations | `alembic upgrade head` → `downgrade -1` → `upgrade head` | Clean round trip, head `d5b9c3e2f8a4` |
+| Contract drift | `python packages/api-contracts/scripts/check_drift.py` | OpenAPI schema is up to date |
+| TS lint | `npm run lint` | All checks passed |
+| TS types | `npm run typecheck` | Success |
+| TS tests | `npm test` | 4 files, 17 tests passed |
+| Front-end build | `npm run build` | Succeeded |
+| Rust format | `cargo fmt --check` | Clean |
+| Rust lint | `cargo clippy --all-targets -- -D warnings` | Clean |
+| Rust tests | `cargo test` | 13 tests passed |
+| Live contract | `cargo test --test core_client -- --ignored --nocapture` | 2 passed against a live engine |
 
 ### Blockers / Decisions Needing Review
-- None. No approval-required actions are outstanding for T101-T108.
+- None. No approval-required actions are outstanding for T101-T201.
 
-### Next Steps (Phase 1)
-1. **Phase 2 (Desktop Tauri 2)**: T201 — Tauri 2 Project Scaffold. All Phase 1 milestones M1-M4 pass, so Phase 2 is unblocked
-2. The desktop client calls `verify_installed_packs` at start-up and drives the confirmation gate through `POST /content-packs/{pack_id}/confirm` (T202 and the Phase 2 UI follow T201)
+### Next Steps (Phase 2)
+1. **T202 — React + TypeScript UI Component Library**: the pack discovery and browse UI, the download confirmation modal with the size display, the pack list with licence and attribution, and the settings page for content preferences. ROADMAP Phase 2 milestone M2
+2. **T203 — Offline-First State Management**: TanStack Query for the server state, a local cache that survives a restart, and the cache strategies the offline-first principle requires
+3. The Phase 2 milestones M3-M5 (the confirmation modal, the SHA-256 rollback surfaced in the UI and the rollback removing the corrupted pack) follow T202 and T203

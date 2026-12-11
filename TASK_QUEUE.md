@@ -113,7 +113,7 @@ Phase 1 tasks are ordered by dependency — each task builds on the previous.
 | T103 | API Versioning and Contract Design | COMPLETE |
 | T104 | Authentication and Authorization Model | COMPLETE |
 | T105 | Production-Grade JWT Authentication and Repository Hardening | COMPLETE |
-| T106 | Content Service Layer and Content CRUD API | PLANNED |
+| T106 | Content Service Layer and Content CRUD API | COMPLETE |
 
 ---
 
@@ -241,9 +241,39 @@ Phase 1 tasks are ordered by dependency — each task builds on the previous.
 
 ---
 
-## Phase 2: Desktop (Tauri 2) (Planned)
+## Phase 2: Desktop (Tauri 2) (Active)
 
-### T201: Tauri 2 Project Scaffold — PLANNED
+### Priority Order
+Phase 2 tasks are ordered by dependency — each task builds on the previous.
+
+| Task | Title | Status |
+|------|-------|--------|
+| T201 | Tauri 2 Project Scaffold | COMPLETE |
+| T202 | React + TypeScript UI Component Library | PLANNED |
+| T203 | Offline-First State Management | PLANNED |
+
+---
+
+### T201: Tauri 2 Project Scaffold — COMPLETE
+- **Description**: Deliver the scaffold of the desktop application: a Tauri 2 shell with the Rust and TypeScript configuration the agreed technical baseline specifies, a development workflow that runs against the local core engine, and the shared API contract types that the desktop and Android clients both consume. The scaffold is a shell, not a feature build: it must build, it must start, and it must talk to the core engine. Opens ROADMAP Phase 2 (Desktop).
+- **Dependencies**: T108 complete (the start-up sweep, the pack status surface and the cuisine preferences are all available to the client); ROADMAP.md Phase 2 section; AGENTS.md technical baseline
+- **Acceptance Criteria**:
+  - The Tauri 2 application builds and runs on the developer machine ✓ (`cargo build --release` produced `desktop/src-tauri/target/release/atlas-desktop.exe`, 4,685,824 bytes; the Vite build produced `desktop/dist`)
+  - The front end is React 19 + TypeScript with strict typing and the project formatting/lint rules ✓ (`npm run typecheck` and `npm run lint` clean; `npm test` → 4 files, 17 tests passed)
+  - Secure IPC: no command accepts a URL, path, route or shell fragment; the Rust side holds the route allow-list and there is no `tauri-plugin-shell` dependency at all ✓ (D035; the capabilities grant only `core:default`)
+  - The core engine is spawned with a fixed argument template and an explicitly cleared-and-repopulated environment allow-list ✓ (D035; `env_clear()` + 12 inherited + 8 `ATLAS_*` variables)
+  - The desktop app talks to the local core engine over the versioned API on localhost, with authentication handled ✓ (D036 — loopback-only `http://` base URL; D037 — the API key is resolved in Rust and attached as `X-API-Key`, never returned to the webview)
+  - The start-up integrity sweep is invoked by the desktop client on launch, via `POST /api/v1/content-packs/startup-verification` ✓ (the launch sequence in `useDesktopBackend.ts` calls `startupVerification` as step 3; this closes R14)
+  - The shared API contract types are published in a way the Android client can consume ✓ (D033 — `packages/api-contracts/openapi.json` is the committed artefact; the TypeScript types are generated from it and Kotlin types are generated from the same document)
+  - No new paid service, no large binary asset and no credential committed ✓ (the icon set is ~376 KB; the release binary and `node_modules/` are gitignored; the API key is only ever held in the OS credential store or an environment variable)
+  - Every quality gate green on both sides of the IPC boundary ✓ (Python: 322 tests, ruff, ruff format, mypy, bandit and the Alembic round trip; TypeScript: eslint, tsc, Vitest, Vite build; Rust: cargo fmt, cargo clippy `-D warnings`, cargo test → 13 passed)
+  - The live contract against a running core engine is proven, not assumed ✓ (`cargo test --test core_client -- --ignored --nocapture` → the authenticated read and the unauthenticated rejection both pass against a real engine)
+- **Owner**: Lead Architect / Frontend Engineer
+- **Status**: COMPLETE
+- **Tags**: tauri, react, typescript, rust, ipc-security, credentials, openapi, contracts, offline-first
+
+---
+
 ### T202: React + TypeScript UI Component Library — PLANNED
 ### T203: Offline-First State Management — PLANNED
 
@@ -288,6 +318,15 @@ Phase 1 tasks are ordered by dependency — each task builds on the previous.
   not implemented in the core engine: the desktop and Android clients authenticate against
   the local core service, and a browser-style cookie session would add CSRF surface without a
   consumer. Revisit in Phase 2 if a browser-hosted surface appears.
+- **The desktop layout is `desktop/`, not `atlas/tauri/`.** The roadmap mentioned
+  `atlas/tauri/` for the Tauri backend and `atlas/desktop/src/` for the front end — two
+  different paths for the same application. T201 settled on `desktop/` at the repository
+  root, beside `packages/`, and recorded the reason in D032. The `atlas/` directory stays a
+  pure Python package.
+- **The roadmap's `@tauri-apps/plugin-shell` dependency was not adopted.** T201 spawns the
+  core engine from Rust with `std::process::Command` and a fixed argument template, so the
+  crate carries no shell plugin at all and the webview has no permission to run a process
+  (D035). The roadmap's Phase 2 dependency list is therefore aspirational on this point.
 
 ---
-*Task queue is authoritative. Phase 0 complete — Phase 1 T101-T106 complete, T107 next.*
+*Task queue is authoritative. Phase 0 complete — Phase 1 T101-T108 complete, Phase 2 T201 complete, T202 next.*

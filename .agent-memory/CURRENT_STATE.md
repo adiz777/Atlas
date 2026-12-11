@@ -19,10 +19,16 @@
   - T107: Content-Pack Manifest and Download Orchestration with Integrity Verification — COMPLETE
   - T108: Content-Pack Update Detection and Startup Integrity Verification — COMPLETE
 
-- **Phase 2–5**: PENDING
+- **Phase 2 (Desktop Tauri 2)**: ACTIVE — T201 complete
+  - T201: Tauri 2 Project Scaffold — COMPLETE
+  - T202: React + TypeScript UI Component Library — next
+  - T203: Offline-First State Management — PLANNED
+
+- **Phase 3–5**: PENDING
   - ROADMAP Phase 1 milestone M4 ("Basic content-pack CRUD API endpoints operational")
     passes and every Phase 1 exit criterion is met; **Phase 2 (Desktop Tauri 2) is
-    next** and starts with T201
+    active** and Phase 2 milestone M1 ("Tauri app builds and runs on developer
+    machine") passes
   - Phase 3 (Android) ready to start after Phase 2 milestones
   - Phase 4 (Content Library) ready to start after Phase 3 milestones
   - Phase 5 (Home-Server optional) ready to start after Phase 4
@@ -30,11 +36,14 @@
 ## Git State
 - **Branch**: master
 - **Remote**: origin (https://github.com/adiz777/Atlas.git)
-- **Last commit**: `ecf9ece` — "feat(T108): content pack update detection and startup integrity verification"
-- **Up to date**: yes — `ecf9ece` is pushed to `origin/master` and the remote SHA is verified
-- **Working tree**: clean at the time of writing
+- **Last commit**: `5377b9c` — "docs: record T108 commit and verified push state"
+- **Up to date**: yes at the start of T201 — `5377b9c` was pushed to `origin/master`
+  and the remote SHA was verified
+- **Working tree**: T201 is written and verified but **not yet committed** — the
+  desktop client, the contracts package and the composite-auth change are still
+  uncommitted work in the working tree
 
-## What Exists Now (Phase 1 code)
+## What Exists Now (Phase 1 + Phase 2 code)
 
 ```
 atlas/
@@ -66,8 +75,9 @@ atlas/
     security/
       __init__.py
       schemas.py           # request/response wire contracts
-      dependencies.py      # JWT issue/verify, revocation, API keys, with_scopes
-      auth_routes.py       # /auth/* endpoints
+      dependencies.py      # JWT issue/verify, revocation, API keys,
+                           #   get_authenticated_user (Bearer OR API key), with_scopes
+      auth_routes.py       # /auth/* endpoints (Bearer-only)
     services/
       __init__.py          # exports the content and content-pack service interfaces
       content.py           # persistence, validation, tags, pagination, FTS5 search
@@ -83,7 +93,35 @@ migrations/
 tests/
   conftest.py, test_health.py, test_auth.py, test_api_keys.py,
   test_fts5.py, test_migrations.py, test_config.py, test_content.py,
-  test_content_packs.py, test_content_pack_updates.py
+  test_content_packs.py, test_content_pack_updates.py,
+  test_api_key_authorization.py
+desktop/                        # Tauri 2 desktop client (D032)
+  package.json, vite.config.ts, eslint.config.js, tsconfig.json
+  src/
+    main.tsx, App.tsx, styles.css
+    lib/ipc.ts, lib/format.ts
+    hooks/useDesktopBackend.ts
+    components/EngineStatusBar.tsx, StartupVerificationPanel.tsx,
+                ContentPackPanel.tsx, CuisinePanel.tsx
+    test/setup.ts
+    **/*.test.ts(x)
+  src-tauri/
+    Cargo.toml, build.rs, tauri.conf.json
+    capabilities/default.json
+    icons/                       # generated icon set (~376 KB)
+    src/main.rs, lib.rs, commands.rs, core_client.rs, core_process.rs,
+        credentials.rs, settings.rs, error.rs
+    tests/core_client.rs         # the live contract test (ignored by default)
+  scripts/provision_local_key.py # local admin + API-key provisioning helper
+packages/
+  api-contracts/
+    openapi.json                # the committed contract (D033)
+    package.json, tsconfig.json, eslint.config.js, README.md
+    scripts/export_openapi.py, scripts/check_drift.py
+    src/index.ts                # hand-written surface + type aliases
+    src/schema.d.ts             # generated from openapi.json
+package.json                    # the npm workspace root
+package-lock.json
 ```
 
 ## Authentication: Current Reality (T104 → T105)
@@ -194,31 +232,86 @@ existed at all. T105 replaced it with a real implementation:
   `content_packs.enabled` (+ index) and the `cuisine_preferences` table, with a
   working downgrade
 
-## Verification Snapshot (T108)
+## Desktop Surface: Current Reality (T201)
+
+The desktop client is a **thin secure shell** around the core engine (D032):
+
+- It lives in `desktop/` at the repository root — the React front end in
+  `desktop/src/`, the Rust crate in `desktop/src-tauri/`. The `atlas/` directory
+  stays a pure Python package
+- The Rust crate is `atlas-desktop` with the library target `atlas_desktop_lib`,
+  so the integration tests link it without the Windows subsystem entry point
+- The Tauri capabilities grant **`core:default` only**, and the crate has **no
+  `tauri-plugin-shell` dependency at all** — the webview has no permission to
+  run a process (D035)
+- Exactly eight Tauri commands are exposed: `core_health`, `pack_status`,
+  `pack_cuisines`, `startup_verification`, `core_base_url`,
+  `core_engine_start`, `core_engine_stop`. **No command accepts a URL, path,
+  route or shell fragment** — the Rust side holds the route allow-list and
+  refuses anything outside it
+- The core engine is spawned from Rust with `std::process::Command`: a fixed
+  argument template (`-m uvicorn atlas.core.app:app --host 127.0.0.1 --port
+  <port>`) assembled one argument per call, and an environment cleared with
+  `env_clear()` and repopulated from two explicit allow-lists (D035)
+- The base URL is **loopback-only `http://`** — `127.0.0.1`, `::1` or
+  `localhost`; any other scheme, host, credential, query or fragment is refused
+  before a connection is made, and `reqwest` is built with no TLS feature
+  (`default-features = false, features = ["json"]`) (D036)
+- The API key is resolved in Rust from `ATLAS_DESKTOP_API_KEY` first and from
+  the OS-native credential store second, wrapped in a `SecretString` whose
+  `Debug`/`Display` are opaque, attached as `X-API-Key`, and then forgotten.
+  It never crosses the IPC boundary and is never logged (D034)
+- The versioned API accepts **either** a Bearer JWT or an `X-API-Key` header
+  through the new composite dependency `get_authenticated_user`. A
+  presented-but-invalid Bearer token is rejected outright and never falls back
+  to a valid API key; the `/auth` lifecycle surface stays Bearer-only (D037)
+- The shared contract lives in `packages/api-contracts/`: the committed
+  `openapi.json`, the TypeScript types generated from it, and a hand-written
+  surface with the error envelope and the route constants. `check_drift.py`
+  fails when the committed document no longer matches the server (D033)
+- The launch sequence is `coreEngineStart` → `coreHealth` →
+  `startupVerification` → `packStatus` → `packCuisines`, and each step reports
+  independently. The `startupVerification` step is what turns the integrity
+  sweep on — the core engine deliberately does **not** verify packs on import
+  (D031) — so **R14 is closed**
+- The live contract is proven against a real engine, not assumed:
+  `cargo test --test core_client -- --ignored --nocapture` exercises an
+  authenticated read and an unauthenticated rejection
+
+## Verification Snapshot (T201)
 | Gate | Command | Result |
 |------|---------|--------|
-| Tests + coverage | `pytest --cov=atlas` | **313 passed**, 92.12% coverage (threshold 70%) |
+| Tests + coverage | `pytest --cov=atlas` | **322 passed**, 92.37% coverage (threshold 70%) |
 | Lint | `ruff check .` | All checks passed |
 | Format | `ruff format --check .` | All files already formatted |
-| Types | `mypy atlas tests` | Success: no issues found in 39 source files |
+| Types | `mypy atlas tests` | Success: no issues found in 40 source files |
 | Security | `bandit -c pyproject.toml -r atlas -q` | Exit 0, no issues |
-| Migrations | `alembic upgrade head` → `downgrade -1` → `upgrade head` | Clean round trip, head `d5b9c3e2f8a4` |
+| Contract drift | `python packages/api-contracts/scripts/check_drift.py` | OpenAPI schema is up to date |
+| TS lint | `npm run lint` | All checks passed |
+| TS types | `npm run typecheck` | Success |
+| TS tests | `npm test` | 4 files, 17 tests passed |
+| Front-end build | `npm run build` | Succeeded |
+| Rust format | `cargo fmt --check` | Clean |
+| Rust lint | `cargo clippy --all-targets -- -D warnings` | Clean |
+| Rust tests | `cargo test` | 13 tests passed |
+| Live contract | `cargo test --test core_client -- --ignored --nocapture` | 2 passed against a live engine |
 
 ## Agent Memory Files
 - `.agent-memory/CURRENT_STATE.md` — this file ✓
-- `.agent-memory/NEXT_ACTION.md` — ✅ Updated for T201
-- `.agent-memory/KNOWN_ISSUES.md` — ✅ I01, I02 and I03 resolved by T106
-- `CHECKPOINTS/` — ✅ checkpoint-T108-2026-12-11.md created
-- `HANDOFFS/opencode/` — ✅ handoff report for T108
+- `.agent-memory/NEXT_ACTION.md` — ✅ Updated for T202
+- `.agent-memory/KNOWN_ISSUES.md` — ✅ I29, I30 and I31 recorded; R03 and R14 closed
+- `CHECKPOINTS/` — ✅ checkpoint-T201-2026-12-11.md created
+- `HANDOFFS/opencode/` — ✅ handoff report for T201
 
 ## Next Autonomous Task
-- **T201**: Tauri 2 Project Scaffold (Phase 2 — Desktop)
-  - Scaffold the Tauri 2 application with the Rust and TypeScript configuration
-    the agreed technical baseline specifies
-  - Wire the desktop app to the local core engine over the versioned API
-  - Establish the shared API contract types the desktop and Android clients use
-  - The desktop client calls `verify_installed_packs` at start-up and drives the
-    confirmation gate through `POST /content-packs/{pack_id}/confirm`
+- **T202**: React + TypeScript UI Component Library (Phase 2 — Desktop)
+  - The content-pack discovery and browse UI
+  - The download confirmation modal with the estimated and actual size display
+    — the explicit user gate, surfaced in the UI
+  - The pack list with the licence and attribution information
+  - The settings page for the per-cuisine content preferences
+  - ROADMAP Phase 2 milestone M2 ("React content-pack discovery UI renders"),
+    and the groundwork for M3 (the confirmation modal)
 
 ## Author
 Lead Architect / OpenCode Agent Session

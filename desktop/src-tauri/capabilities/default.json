@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The capabilities granted to the ATLAS desktop main window. The window may use the core Tauri APIs and the ATLAS commands; no filesystem, shell, HTTP or process plugin is granted, so the web view cannot reach anything the Rust side did not explicitly expose.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

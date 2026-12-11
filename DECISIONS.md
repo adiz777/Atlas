@@ -363,3 +363,81 @@ Each entry includes the decision, alternatives considered, and the rationale.
 - **Consequence**: `verify_installed_packs` takes a session and returns a `StartupVerificationReport`; the method is entirely local (it never touches a `PackSource`) and is idempotent — a pack that was already rolled back is no longer installed, so a second sweep does not re-rollback it. The desktop client calls it at start-up; `POST /api/v{1,2}/content-packs/startup-verification` exposes the same call over HTTP
 - **Date**: 2026-12-11
 - **Author**: Lead Architect
+
+### D032: The Desktop Application Lives in `desktop/`, Not `atlas/tauri/`
+- **Decision**: The Tauri 2 desktop application lives in `desktop/` at the repository root. The React front end is in `desktop/src/`, the Rust crate is in `desktop/src-tauri/`, and the Tauri configuration is in `desktop/src-tauri/tauri.conf.json`.
+- **Alternatives**: `atlas/tauri/` as the roadmap originally suggested, `atlas/desktop/` inside the Python package, a separate repository for the client
+- **Rationale**:
+  - The roadmap's `atlas/tauri/` path and `atlas/desktop/src/` path contradicted each other, and the technical baseline lists `tauri/` as a *suggested* location. A decision had to be made rather than both carried
+  - The desktop client is not part of the Python package. Putting it inside `atlas/` would make `atlas/` a mixed Python/JavaScript/Rust package, which would break the tooling of every other consumer of that package (pytest, mypy, ruff, the wheel build) and pollute the `atlas` namespace in the core engine
+  - `desktop/` sits beside `packages/`, `atlas/`, `android/` and `content/` at the same level, which matches the directory-structure guidelines in `AGENTS.md` and keeps the npm workspace root at the repository root
+  - `src-tauri/` is the layout the Tauri CLI itself expects and generates; `desktop/src-tauri/` makes `tauri build`, `tauri dev` and `tauri icon` work without a wrapper
+  - A separate repository would break the "GitHub is the shared source of truth" rule in `AGENTS.md` and split the API contract from its server
+- **Consequence**: The Python package remains importable as `atlas` with no JavaScript or Rust inside it; the npm workspace at the repository root lists `packages/*` and `desktop`; the Rust crate is `atlas-desktop` with the library target `atlas_desktop_lib` so integration tests can link it without the Windows subsystem entry point
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D033: The Shared API Contract Is a Committed OpenAPI Document Plus Generated Types
+- **Decision**: The shared client contract lives in `packages/api-contracts/`. The package contains the core engine's own OpenAPI document (`openapi.json`), TypeScript types generated from it (`src/schema.d.ts`), and a hand-written surface (`src/index.ts`) with type aliases, the error envelope, and the route constants. `scripts/export_openapi.py` regenerates the document and `scripts/check_drift.py` fails when the committed document no longer matches the server.
+- **Alternatives**: Hand-write the client types, publish an OpenAPI URL that the clients fetch at runtime, generate the types on every build without committing them, use a single `packages/api-types/` package holding both TypeScript and Python models
+- **Rationale**:
+  - The clients must bind to exactly what the server publishes. Exporting the server's *own* document removes the possibility of a hand-written type drifting away from the implementation — the drift check turns that from a runtime surprise into a CI failure
+  - The document is committed rather than fetched at runtime because the clients must work offline. A client that needs the network to learn the contract cannot work without the network, which defeats the product's offline-first principle
+  - The types are committed rather than generated on every build so that a consumer — the Android client in particular — can depend on a stable artefact without running the Python toolchain
+  - The hand-written surface exists because the OpenAPI document cannot express the exception handlers: the ATLAS error envelope (`{"error": {"code", "message"}}`) is declared by hand and kept in step with `atlas/core/api/errors.py`
+  - The route constants live in the shared package so the desktop and Android clients cannot disagree about a path and the Rust side can assert that every path it requests is on the published list
+  - Kotlin clients generate from the same JSON with the standard OpenAPI generators, which is why the artefact is JSON rather than TypeScript-only
+- **Consequence**: `npm run contracts:export` regenerates `openapi.json`, `npm run contracts:generate` regenerates `src/schema.d.ts` from it, and `npm run contracts:check` fails when the committed document has drifted. CI runs the drift check on every push
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D034: The API Key Lives in Rust and Is Resolved From the Environment First, Then the OS Credential Store
+- **Decision**: The core engine API key is held by the Rust side of the desktop client only. It is resolved from the `ATLAS_DESKTOP_API_KEY` environment variable when that is set, and otherwise from the OS-native credential store (Windows Credential Manager, macOS Keychain, Secret Service on Linux) under the service `org.atlas.desktop`. It is attached to outgoing requests as `X-API-Key` and is never returned to the webview, never serialised into a command response, never written to disk and never logged.
+- **Alternatives**: Ask the user for their password on every launch and mint a JWT in the webview, store the key in a plain file next to the application, keep the key in the webview's JavaScript memory, use only the OS credential store with no environment-variable path
+- **Rationale**:
+  - The webview is the least trusted part of the desktop client. A key held in JavaScript is reachable by any script that runs there, including anything injected into the rendered content. Holding it in Rust keeps the credential behind the IPC boundary
+  - A file on disk would be a credential in the repository's blast radius: it would have to be gitignored, would be copied by backups and synchronisation tools, and would be read by anything running as the same user. The OS credential store is designed for exactly this and is what the roadmap asks for ("Credential storage integration (OS-native)")
+  - The environment variable is read first because it is the path a developer and a CI job can use without touching the user's credential manager, and because a packaged application can be launched with an explicit key for a one-off diagnostic session
+  - The key is wrapped in a `SecretString` whose `Debug` and `Display` implementations are opaque, so an accidental `{:?}` in a log statement cannot leak it. A unit test asserts the rendered output contains no part of the secret
+  - `ATLAS_SECRET_KEY` (the JWT signing key) is a separate concern and is never resolved by the desktop client; only the API key is
+- **Consequence**: `resolve_api_key()` returns `Option<SecretString>` — a missing key is not an error, because the health endpoint works without one and the authenticated commands report the missing credential themselves. The credential never crosses the IPC boundary
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D035: The Core Engine Is Spawned with a Fixed Argument List and an Explicit Environment Allow-List
+- **Decision**: When the desktop client owns the core engine process, it starts it with `std::process::Command`: the program is a Python interpreter named by configuration, the arguments are a fixed template (`-m uvicorn atlas.core.app:app --host 127.0.0.1 --port <port>`) assembled one argument per call, and the child environment is cleared with `env_clear()` and repopulated from two explicit allow-lists — twelve inherited variables the platform loader needs and eight `ATLAS_*` configuration variables. The Tauri shell plugin is not a dependency of the crate at all.
+- **Alternatives**: Use `tauri-plugin-shell` and let the webview invoke a command, build a shell command string and run it through `cmd.exe`/`sh -c`, inherit the whole environment, spawn the engine from the webview
+- **Rationale**:
+  - A shell plugin would put command execution in reach of the webview. Even with a per-command allow-list, the plugin's surface is the well-known route to a desktop client's command-injection vulnerability, and the Tauri security checklist treats "no shell plugin" as the strongest possible answer
+  - `std::process::Command` on Windows does not go through a command interpreter: each argument is passed to `CreateProcess` separately, so a value containing `&`, `|` or `;` is data, never syntax
+  - The environment is cleared deliberately. Inheriting everything would leak whatever the desktop process happens to hold — a proxy configuration, a cloud token, an unrelated `ATLAS_*` variable — into the core engine. The two allow-lists make the child's environment an explicit, reviewable contract
+  - The argument template is a constant, and the only variable parts are the loopback host and a validated port, so there is no request-controlled string anywhere near the command line
+  - `atlas.core.app:app` is used because the core engine has no `__main__` or console-script entry point; adding one would be a new public interface for a single caller
+- **Consequence**: The crate has no `tauri-plugin-shell` dependency and the Tauri capabilities grant only `core:default`, so the webview has no permission to run a process at all. A unit test asserts the environment allow-lists are disjoint and bounded
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D036: The Desktop Client Talks to the Core Engine Over Plain HTTP on Loopback Only
+- **Decision**: The desktop client reaches the core engine at an `http://` URL whose host is `127.0.0.1`, `::1` or `localhost`. Any other scheme, host, credential, query or fragment is refused before a connection is made, and the `reqwest` dependency is built with `default-features = false, features = ["json"]` so no TLS stack is linked into the application.
+- **Alternatives**: Use `https://` to the loopback address, allow any host and rely on the address being configured correctly, link the default `reqwest` feature set with TLS
+- **Rationale**:
+  - The core engine holds the content packs and the API key, and neither may leave the machine. Refusing a non-loopback address makes that a property of the code rather than a property of a configuration file
+  - TLS to a loopback address protects nothing meaningful while adding a certificate-trust problem: a self-signed certificate on `127.0.0.1` would have to be pinned, and the trust store would then carry an exception for an address that never crosses a network boundary. A traffic capture on the local loopback is not the threat model
+  - Dropping the TLS feature removes the OpenSSL or `rustls` dependency from the shipped binary entirely, which cuts its size and removes a native-code surface
+  - The check rejects credentials, query strings and fragments in the base URL as well, so the address cannot smuggle a secret or redirect a request
+- **Consequence**: The Rust client links no TLS implementation. The base URL is validated in `DesktopSettings::from_env` and again in `CoreClient::new`, so a URL that reaches the client by any other route is refused as well
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D037: The Versioned API Accepts Either a Bearer Token or an API Key
+- **Decision**: The `/api/v1` and `/api/v2` surfaces accept either credential: a Bearer JWT or an `X-API-Key` header. A new composite dependency, `get_authenticated_user`, resolves the Bearer token first and the API key second, and `with_scopes` now depends on it. The `/auth` lifecycle surface stays Bearer-only. A presented-but-invalid Bearer token is rejected outright and never falls back to a valid API key.
+- **Alternatives**: Keep the versioned API Bearer-only and have the desktop client exchange its API key for a JWT at start-up, accept either credential on every route including `/auth`, let an invalid Bearer token fall back to the API key
+- **Rationale**:
+  - The versioned routes are the business API, and the desktop client holds an API key. Requiring it to exchange that key for a JWT at every launch would add a second credential, a second failure mode and a second thing to store, for no gain
+  - An API key already carries its owner's roles, so it can satisfy the same scope checks as a token. The role check does not need to know which credential presented it
+  - The `/auth` surface is deliberately left Bearer-only. It is the credential-issuing lifecycle — login, logout, token revocation, key management — and letting a long-lived API key manage the credential lifecycle would make a leaked key far more powerful than it needs to be
+  - The precedence rule is the important part. If a broken Bearer token silently fell back to a valid API key, then a client that meant to present one credential could be authenticated by another, and a token expiry would look like a working session. Failing closed on a presented-but-invalid token keeps exactly one credential in charge at a time
+  - The OpenAPI document now advertises both schemes on the versioned routes, so the generated client types describe the real surface
+- **Consequence**: `get_authenticated_user` is the single authentication entry point for the versioned API and is exported from `atlas.core.security`. A revoked key is refused exactly like a revoked token, and a key minted for a non-admin cannot reach an admin route
+- **Date**: 2026-12-11
+- **Author**: Lead Architect

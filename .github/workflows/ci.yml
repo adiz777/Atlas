@@ -119,3 +119,81 @@ jobs:
 
       - name: Roll migrations back to base
         run: python -m alembic downgrade base
+
+  # The committed OpenAPI document must still describe the core engine.
+  contracts:
+    name: API Contract Drift
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Check the committed OpenAPI document matches the core engine
+        run: python packages/api-contracts/scripts/check_drift.py
+
+  # The desktop client: the TypeScript gates run on every supported platform,
+  # the Rust gates run where the system webview toolchain is already present
+  # on the runner. Linux needs the WebKitGTK development packages, which are
+  # not installed on the GitHub runner image by default; that matrix entry is
+  # added once the Linux toolchain is verified (see KNOWN_ISSUES.md I29).
+  desktop:
+    name: Desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install the JavaScript dependencies
+        run: npm ci
+
+      - name: Lint the TypeScript sources
+        run: npm run lint
+
+      - name: Type check the TypeScript sources
+        run: npm run typecheck
+
+      - name: Run the Vitest suite
+        run: npm test
+
+      # The Tauri build embeds `desktop/dist`, so the front end has to be
+      # built before the Rust crate is compiled.
+      - name: Build the front end
+        run: npm run build
+
+      - name: Install the Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check the Rust formatting
+        run: cargo fmt --manifest-path desktop/src-tauri/Cargo.toml --check
+
+      - name: Lint the Rust crate
+        run: cargo clippy --manifest-path desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Run the Rust tests
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml

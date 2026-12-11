@@ -61,15 +61,31 @@ No active known issues. All T001-T006 tasks completed successfully.
 | R02 | Alembic migration conflicts | Assumed | Squash migrations; squash branches before merge; keep migration history clean |
 | R12 | A shared signing key across desktop and mobile clients | Assumed | The desktop and Android clients talk to the local core service, so the key never leaves the machine. Revisit when a remote tier is added. |
 | R13 | HS256 key distribution if a home-server tier is added | Assumed | Re-evaluate RS256/EdDSA at that point; recorded as an open question in D013. |
-| R14 | The desktop client is responsible for invoking the start-up integrity sweep — if it forgets, installed packs are not re-verified on start-up | Assumed (new in T108) | The sweep is a plain service method and is also exposed as `POST /content-packs/startup-verification`, so it can be triggered from a Tauri start-up hook, an application lifespan hook or an operator. T201 wires the desktop client to call it at start-up; until then the core engine has no automatic trigger. |
+| R14 | The desktop client is responsible for invoking the start-up integrity sweep — if it forgets, installed packs are not re-verified on start-up | **Resolved in T201** | The sweep is a plain service method and is also exposed as `POST /content-packs/startup-verification`. T201 wired the desktop launch sequence to call it as its third step, so the sweep runs on every launch (D031, I34). The client can no longer forget it. |
 | R15 | The update plan is advisory — it reports the order but does not enforce it, so a client could install a pack before its dependency | Assumed (new in T108) | The plan surfaces the missing dependency and marks the plan `blocked`, and the pack's manifest still declares its dependencies. Enforcing the ordering in the install path is deferred until a client actually executes a plan; recorded here so it is not lost. |
 
-## Phase 2 (Desktop Tauri 2 + React) — Assumed Risks
+## Phase 2 (Desktop Tauri 2 + React) — Active Issues
 
+| ID | Issue | Status | Mitigation Notes |
+|----|-------|--------|-----------------|
+| I29 | The desktop CI job does not cover Linux | Open (low severity) | The Rust crate needs the WebKitGTK development packages, which the GitHub runner image does not install by default. The `desktop` job runs on `windows-latest` and `macos-latest`; the Linux entry is added once the toolchain is verified. The local Windows build proves the crate compiles against MSVC and WebView2. |
+| I30 | `npm` cannot find `python` when the inherited `PATH` contains a quote character | Open (environment) | The npm scripts that shell out to `python` fail with a "not recognized" error under a malformed `PATH`. Strip the quote from `$env:PATH` before invoking npm, or call `python packages/api-contracts/scripts/export_openapi.py` directly. The scripts themselves are correct. |
+| I31 | The content-pack routes are authenticated, so the desktop screens need the API key before they can show anything | Open (by design) | The key is resolved in Rust and never crosses the IPC boundary (D034). A missing credential is a normal state, not an error: the health panel still renders and the pack panels report it. T202 adds the discovery screens and must render that state explicitly. |
+
+### Resolved in T201
+| ID | Issue | Status | Resolution |
+|----|-------|--------|------------|
+| I32 | The desktop directory layout was ambiguous — the roadmap said `atlas/tauri/` for the backend and `atlas/desktop/src/` for the front end | Resolved | T201 settled on `desktop/` at the repository root, with the React front end in `desktop/src/` and the Rust crate in `desktop/src-tauri/` (D032). The `atlas/` directory stays a pure Python package. The roadmap's paths were corrected. |
+| I33 | The desktop client had no way to reach the core engine's authenticated routes — the API key needed an exchange for a JWT at every launch | Resolved | T201 added the composite `get_authenticated_user` dependency: the versioned API accepts either a Bearer JWT or an `X-API-Key` header (D037). A presented-but-invalid Bearer token is rejected rather than falling back to a valid key, and the `/auth` lifecycle surface stays Bearer-only. |
+| I34 | The "re-verify every installed pack on start-up" rule had no trigger — the core engine has no import-time side effect by design | Resolved | T201 wired the desktop launch sequence to call `POST /content-packs/startup-verification` as its third step, so the sweep runs on every launch (D031, R14). The sweep stays local and idempotent. |
+
+### Assumed Risks
 | ID | Risk | Status | Mitigation Notes |
 |----|------|--------|-----------------|
-| R03 | Tauri IPC command injection | Assumed | Strict allowlist of permitted commands; sandbox configuration; review Tauri security checklist |
-| R04 | React state hydration mismatch | Assumed | No SSR (Tauri); ensure consistent initial state via TanStack Query |
+| R03 | Tauri IPC command injection | **Mitigated in T201** | The crate carries no `tauri-plugin-shell` dependency at all, the Tauri capabilities grant only `core:default`, the webview can invoke exactly eight named commands, no command accepts a URL, path, route or shell fragment, and the Rust side holds the route allow-list. The core engine is spawned from Rust with `std::process::Command` and a fixed argument template (D035). |
+| R04 | React state hydration mismatch | Assumed | No SSR (Tauri); ensure consistent initial state via TanStack Query — deferred to T203 |
+| R16 | The desktop client is the only trigger of the start-up integrity sweep — if the desktop is not used, installed packs are not re-verified on start-up | Assumed (new in T201) | The sweep is also exposed as a plain service method and as an HTTP route, so an operator or a future CLI can trigger it. The desktop trigger is the product path; a core-engine lifespan trigger would put the sweep back under D031's explicit-call rule and is deliberately not automatic. |
+| R17 | The desktop client holds a long-lived API key in the OS credential store | Assumed (new in T201) | The key is scoped to the local loopback engine, is never returned to the webview and is never logged. It is revocable through the core engine's API-key surface. A future remote tier would replace it with a short-lived token (D013). |
 
 ## Phase 3 (Android Jetpack Compose) — Assumed Risks
 
@@ -106,7 +122,7 @@ No active known issues. All T001-T006 tasks completed successfully.
 - Record resolution approach and outcome for future reference
 
 ### Last Updated
-2026-12-11
+2026-12-11 (T201)
 
 ### Maintainer
 Lead Architect / OpenCode Agent Session

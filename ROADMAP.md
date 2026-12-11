@@ -138,58 +138,68 @@ A comprehensive phased roadmap for the ATLAS offline-first platform, covering ar
 **Duration**: ~6 weeks  
 **Objective**: Build the desktop Tauri 2 application with React + TypeScript, sharing core API contracts.
 
+> **Layout correction (T201, D032).** The paths below originally read `atlas/tauri/`
+> and `atlas/desktop/src/`. The application lives in `desktop/` at the repository
+> root — the front end in `desktop/src/`, the Rust crate in `desktop/src-tauri/` —
+> and the shared contract in `packages/api-contracts/`. The `atlas/` directory stays
+> a pure Python package.
+
 ### Objectives & Deliverables
-1. **Tauri 2 Backend** (`atlas/tauri/`)
+1. **Tauri 2 Backend** (`desktop/src-tauri/`) ✅
    - Tauri menu, tray, and window configuration
-   - Secure IPC (shell commands with args, env vars)
-   - Credential storage integration (OS-native)
-   - File picker and dialog APIs
-   - Updater scaffolding (EAS/vercel-like pattern)
-
-2. **React + TypeScript Frontend** (`atlas/desktop/src/`)
-   - Global app shell with route layout
-   - Content pack discovery and browse UI
-   - Download confirmation modal (explicit user gate)
-   - Pack list with size display and license info
-   - Settings page for content preferences
-
+   - Secure IPC — the webview asks for eight named operations and nothing else;
+     the Rust side holds the route allow-list. No `tauri-plugin-shell` dependency
+     at all, and the capabilities grant only `core:default` (D035)
+   - Credential storage integration (OS-native) — the API key is resolved in
+     Rust from the environment first and the OS credential store second, and never
+     crosses the IPC boundary (D034)
+   - File picker and dialog APIs — deferred to T202/T203
+   - Updater scaffolding (EAS/vercel-like pattern) — deferred
+2. **React + TypeScript Frontend** (`desktop/src/`) ✅ (scaffold)
+   - Global app shell with route layout — scaffolded; the routed shell is T202
+   - Content pack discovery and browse UI — T202
+   - Download confirmation modal (explicit user gate) — T202
+   - Pack list with size display and license info — T202
+   - Settings page for content preferences — T202
 3. **State Management**
-   - TanStack Query (React Query) for server state
-   - Local storage for user preferences (opt-in only)
-   - Offline-capable cache strategies
-
+   - TanStack Query (React Query) for server state — T203
+   - Local storage for user preferences (opt-in only) — T203
+   - Offline-capable cache strategies — T203
 4. **UI Components** (StyleSeed-conforming)
-   - Hero section with Core Web Vitals attention
-   - Pack grid with lazy loading
-   - Download progress indicator
-   - License attribution display
-   - Error boundaries and loading states
-
-5. **Authentication & Authorization**
-   - Optional OAuth2 integration (if home-server phase enables it)
-   - Local-only auth for offline mode
-   - Token storage in OS-native vault
+   - Hero section with Core Web Vitals attention — T202
+   - Pack grid with lazy loading — T202
+   - Download progress indicator — T202
+   - License attribution display — T202
+   - Error boundaries and loading states — T202 (the four T201 panels already report
+     loading, success and error states independently)
+5. **Authentication & Authorization** ✅
+   - Optional OAuth2 integration (if home-server phase enables it) — deferred to Phase 5
+   - Local-only auth for offline mode ✅ — the versioned API accepts either a
+     Bearer JWT or an `X-API-Key` header (D037); the desktop client uses the key
+   - Token storage in OS-native vault ✅ — D034
 
 ### Module-by-Module Sequence
-1. Tauri configuration and build pipeline
-2. Core layout and routing scaffold
-3. Content pack discovery UI
-4. Download workflow UI (7-step process)
-5. Settings and preferences
-6. Polish: accessibility, theming, error handling
+1. Tauri configuration and build pipeline ✅ (T201)
+2. Core layout and routing scaffold ✅ (T201 shell; the routed shell is T202)
+3. Content pack discovery UI — T202
+4. Download workflow UI (7-step process) — T202
+5. Settings and preferences — T202
+6. Polish: accessibility, theming, error handling — T202/T203
 
 ### Desktop-Specific Dependencies
 - Tauri 2 with system webview (no bundled Chromium)
 - React 19 + TypeScript
-- TanStack Query V5
+- TanStack Query V5 — T203
 - clsx for class utility
 - Focus-visible polyfills for accessibility
 
 ### External Dependencies
 - @tauri-apps/api (all features)
-- @tauri-apps/plugin-shell
-- @tanstack/react-query
-- @styleseed/tsconfig (or equivalent)
+- ~~@tauri-apps/plugin-shell~~ — **not adopted**; the core engine is spawned from
+  Rust with `std::process::Command` and a fixed argument template, so the crate
+  carries no shell plugin and the webview has no permission to run a process (D035)
+- @tanstack/react-query — T203
+- @styleseed/tsconfig (or equivalent) — T202
 - typescript, react, dom packages
 
 ### Effort Estimate
@@ -199,24 +209,34 @@ A comprehensive phased roadmap for the ATLAS offline-first platform, covering ar
 ### Risk Register & Mitigations
 | Risk | Likelihood | Impact | Mitigation |
 |------|-----------|--------|-----------|
-| Tauri IPC command injection | Low | Critical | Strict allowlist of permitted commands; sandbox config |
-| React state hydration mismatch | Medium | Medium | SSR not used (Tauri); ensure consistent initial state |
-| Accessibility non-compliance | Medium | Medium | axe-core integration; keyboard navigation testing |
+| Tauri IPC command injection | Low | Critical | **Mitigated in T201** — no shell plugin at all; the webview can only invoke eight named commands, the Rust side holds the route allow-list, and no command accepts a URL, path, route or shell fragment (D035) |
+| React state hydration mismatch | Medium | Medium | SSR not used (Tauri); ensure consistent initial state — deferred to T203 |
+| Accessibility non-compliance | Medium | Medium | axe-core integration; keyboard navigation testing — deferred to T202 |
 
 ### Testing, Security & Acceptance
-- Unit tests: Vitest for React components
-- E2E: Playwright tests for download workflow (happy path + error paths)
-- Security: Tauri security checklist (sandbox, IPC allowlist)
-- Performance: First paint < 1s on target hardware
+- Unit tests: Vitest for React components ✅ (17 tests in T201)
+- E2E: Playwright tests for download workflow (happy path + error paths) — T202
+- Security: Tauri security checklist (sandbox, IPC allowlist) ✅ (the Tauri
+  capability set is `core:default` only and there is no shell plugin)
+- Performance: First paint < 1s on target hardware — T202
 - Acceptance: Download confirmation gate works; integrity verification triggers rollback
 
 ### Milestones & Measurable Acceptance Criteria
-- **M1**: Tauri app builds and runs on developer machine ✓
-- **M2**: React content-pack discovery UI renders ✓
-- **M3**: Download confirmation modal appears with size display ✓
-- **M4**: SHA-256 integrity verification triggers on tampered pack ✓
-- **M5**: Rollback on integrity failure removes corrupted pack ✓
+- **M1**: Tauri app builds and runs on developer machine ✓ (T201)
+- **M2**: React content-pack discovery UI renders — T202
+- **M3**: Download confirmation modal appears with size display — T202
+- **M4**: SHA-256 integrity verification triggers on tampered pack — T202 (the
+  start-up sweep and the rollback path already exist in the core engine; the UI
+  surfaces them)
+- **M5**: Rollback on integrity failure removes corrupted pack — T202
 - **Go/no-go**: All M1-M5 pass; proceed to Phase 3
+
+### Phase 2 Task Status
+| Task | Title | Status |
+|------|-------|--------|
+| T201 | Tauri 2 Project Scaffold | ✅ COMPLETE |
+| T202 | React + TypeScript UI Component Library | PLANNED |
+| T203 | Offline-First State Management | PLANNED |
 
 ### Exit Criteria
 - Desktop app installable and functional
@@ -654,3 +674,4 @@ content/
 | 2026-12-11 | 0.1.1 | Added risk register, go/no-go gates, effort estimates |
 | 2026-12-11 | 0.1.2 | Updated with licence verification protocol, rollback procedure, per-cuisine organization |
 | 2026-12-11 | 0.2.0 | T107 complete — content-pack manifest validation, user-gated download orchestration, SHA-256 verification and atomic install with rollback; M4 passes |
+| 2026-12-11 | 0.3.0 | T201 complete — Tauri 2 desktop scaffold at `desktop/`, the shared OpenAPI contract package, the composite Bearer/API-key authentication and the start-up integrity sweep wired into the desktop launch sequence; Phase 2 M1 passes |

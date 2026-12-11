@@ -1,0 +1,5500 @@
+{
+  "components": {
+    "schemas": {
+      "ApiKeyCreateRequest": {
+        "description": "Request body for minting a new API key.",
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional expiry timestamp",
+            "title": "Expires At"
+          },
+          "name": {
+            "description": "Human-readable label for the key",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ApiKeyCreateRequest",
+        "type": "object"
+      },
+      "ApiKeyCreatedResponse": {
+        "description": "Response returned once, immediately after an API key is created.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Creation timestamp",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Expiry timestamp",
+            "title": "Expires At"
+          },
+          "id": {
+            "description": "Database primary key",
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "description": "Whether the key is usable",
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "Plaintext API key — shown once and never retrievable again",
+            "title": "Key",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last use timestamp",
+            "title": "Last Used At"
+          },
+          "name": {
+            "description": "Human-readable label",
+            "title": "Name",
+            "type": "string"
+          },
+          "prefix": {
+            "description": "Non-secret lookup prefix",
+            "title": "Prefix",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "is_active",
+          "key"
+        ],
+        "title": "ApiKeyCreatedResponse",
+        "type": "object"
+      },
+      "ApiKeyResponse": {
+        "description": "An API key record.\n\nThe plaintext key is only ever present in :class:`ApiKeyCreatedResponse`.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Creation timestamp",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Expiry timestamp",
+            "title": "Expires At"
+          },
+          "id": {
+            "description": "Database primary key",
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "description": "Whether the key is usable",
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last use timestamp",
+            "title": "Last Used At"
+          },
+          "name": {
+            "description": "Human-readable label",
+            "title": "Name",
+            "type": "string"
+          },
+          "prefix": {
+            "description": "Non-secret lookup prefix",
+            "title": "Prefix",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "is_active"
+        ],
+        "title": "ApiKeyResponse",
+        "type": "object"
+      },
+      "ContentCreateRequest": {
+        "description": "Request body for creating a content record.",
+        "properties": {
+          "body": {
+            "description": "Full content text",
+            "maxLength": 1000000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "tags": {
+            "description": "Tags attached to the record",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "description": "Short human-readable title",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body"
+        ],
+        "title": "ContentCreateRequest",
+        "type": "object"
+      },
+      "ContentPackAttributionRequest": {
+        "description": "Request body for recording a pack's attribution text.",
+        "properties": {
+          "attribution": {
+            "description": "Attribution text that must be displayed for this pack",
+            "maxLength": 2000,
+            "title": "Attribution",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attribution"
+        ],
+        "title": "ContentPackAttributionRequest",
+        "type": "object"
+      },
+      "ContentPackCuisineListResponse": {
+        "description": "Every known cuisine with its enable state.",
+        "properties": {
+          "cuisines": {
+            "description": "The known cuisines",
+            "items": {
+              "$ref": "#/components/schemas/ContentPackCuisineResponse"
+            },
+            "title": "Cuisines",
+            "type": "array"
+          },
+          "total": {
+            "description": "Number of known cuisines",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "cuisines"
+        ],
+        "title": "ContentPackCuisineListResponse",
+        "type": "object"
+      },
+      "ContentPackCuisineResponse": {
+        "description": "The enable/disable state of one cuisine category.",
+        "properties": {
+          "cuisine": {
+            "description": "Normalised cuisine name",
+            "title": "Cuisine",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Whether the cuisine is enabled",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "pack_count": {
+            "description": "Number of packs covering the cuisine",
+            "title": "Pack Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cuisine",
+          "enabled",
+          "pack_count"
+        ],
+        "title": "ContentPackCuisineResponse",
+        "type": "object"
+      },
+      "ContentPackCuisineUpdateRequest": {
+        "description": "Request body for enabling or disabling a cuisine.",
+        "properties": {
+          "enabled": {
+            "description": "Whether the cuisine should be enabled",
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "ContentPackCuisineUpdateRequest",
+        "type": "object"
+      },
+      "ContentPackInstalledResponse": {
+        "description": "A read-only summary of an installed content pack.",
+        "properties": {
+          "enabled": {
+            "description": "Whether the pack is enabled",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "install_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Installed pack directory",
+            "title": "Install Path"
+          },
+          "installed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Timestamp of the last successful installation",
+            "title": "Installed At"
+          },
+          "installed_version": {
+            "description": "Version currently installed",
+            "title": "Installed Version",
+            "type": "string"
+          },
+          "name": {
+            "description": "Human-readable pack name",
+            "title": "Name",
+            "type": "string"
+          },
+          "offered_version": {
+            "description": "Version currently on offer",
+            "title": "Offered Version",
+            "type": "string"
+          },
+          "pack_id": {
+            "description": "Stable content-pack identifier",
+            "title": "Pack Id",
+            "type": "string"
+          },
+          "size_actual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Installed size in bytes",
+            "title": "Size Actual"
+          },
+          "state": {
+            "description": "Lifecycle state of the pack",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pack_id",
+          "name",
+          "installed_version",
+          "offered_version",
+          "state",
+          "enabled"
+        ],
+        "title": "ContentPackInstalledResponse",
+        "type": "object"
+      },
+      "ContentPackLicenceListResponse": {
+        "description": "The curated SPDX licence catalogue used by ATLAS.",
+        "properties": {
+          "licenses": {
+            "description": "Known SPDX identifiers and their assessment",
+            "items": {
+              "$ref": "#/components/schemas/ContentPackLicenceResponse"
+            },
+            "title": "Licenses",
+            "type": "array"
+          },
+          "total": {
+            "description": "Number of known licences",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "licenses"
+        ],
+        "title": "ContentPackLicenceListResponse",
+        "type": "object"
+      },
+      "ContentPackLicenceResponse": {
+        "description": "One entry of the curated SPDX licence catalogue.",
+        "properties": {
+          "attribution_required": {
+            "description": "Whether the attribution must be displayed",
+            "title": "Attribution Required",
+            "type": "boolean"
+          },
+          "category": {
+            "description": "Licence assessment category",
+            "title": "Category",
+            "type": "string"
+          },
+          "identifier": {
+            "description": "Canonical SPDX identifier",
+            "title": "Identifier",
+            "type": "string"
+          },
+          "requires_review": {
+            "description": "Whether a review is required",
+            "title": "Requires Review",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "identifier",
+          "category",
+          "attribution_required",
+          "requires_review"
+        ],
+        "title": "ContentPackLicenceResponse",
+        "type": "object"
+      },
+      "ContentPackManifestRequest": {
+        "additionalProperties": true,
+        "description": "A content-pack manifest in the documented JSON format.\n\nThe field names follow ``ARCHITECTURE.md`` exactly — including the\ncamel-cased ``sizeEstimate`` and ``releaseDate`` members — so a manifest\ncopied from a pack registry can be posted without translation.\n\nUnknown members are preserved rather than rejected: the authoritative\nvalidation lives in\n:func:`atlas.core.services.content_packs.validate_manifest`, which\nreports every structural problem with the manifest in one message.",
+        "properties": {
+          "cuisines": {
+            "description": "Cuisine types the pack covers",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Cuisines",
+            "type": "array"
+          },
+          "dependencies": {
+            "description": "Identifiers of packs this pack depends on",
+            "items": {
+              "type": "string"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "description": {
+            "description": "Human-readable pack description",
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "endpoints": {
+            "description": "API endpoints the pack requires",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Endpoints",
+            "type": "array"
+          },
+          "hash": {
+            "description": "Expected SHA-256 digest formatted as 'sha256:<64 hex digits>'",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Hash",
+            "type": "string"
+          },
+          "id": {
+            "description": "Stable content-pack identifier (atlas.<cuisine>.<label>)",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "license": {
+            "description": "SPDX licence identifier",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "License",
+            "type": "string"
+          },
+          "name": {
+            "description": "Pack name",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "releaseDate": {
+            "description": "ISO 8601 release date",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Releasedate",
+            "type": "string"
+          },
+          "sizeActual": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Actual installed size in bytes, when known",
+            "title": "Sizeactual"
+          },
+          "sizeEstimate": {
+            "description": "Estimated download size in bytes",
+            "minimum": 0.0,
+            "title": "Sizeestimate",
+            "type": "integer"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional download URL",
+            "title": "Url"
+          },
+          "version": {
+            "description": "SemVer version",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "description",
+          "cuisines",
+          "license",
+          "sizeEstimate",
+          "hash",
+          "releaseDate"
+        ],
+        "title": "ContentPackManifestRequest",
+        "type": "object"
+      },
+      "ContentPackPageResponse": {
+        "description": "A page of content packs.\n\nThe field names match the pagination contract in\n:mod:`atlas.core.api.versioning` exactly.",
+        "properties": {
+          "items": {
+            "description": "Records on this page",
+            "items": {
+              "$ref": "#/components/schemas/ContentPackResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "description": "1-based page number",
+            "title": "Page",
+            "type": "integer"
+          },
+          "per_page": {
+            "description": "Number of records per page",
+            "title": "Per Page",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Total number of matching records",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "per_page",
+          "total",
+          "items"
+        ],
+        "title": "ContentPackPageResponse",
+        "type": "object"
+      },
+      "ContentPackResponse": {
+        "description": "A content pack as stored by the engine.",
+        "properties": {
+          "actual_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Digest observed during the last verification",
+            "title": "Actual Hash"
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Recorded attribution text",
+            "title": "Attribution"
+          },
+          "attribution_required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the licence requires attribution to be shown",
+            "title": "Attribution Required"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Timestamp of the current confirmation",
+            "title": "Confirmed At"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Creation timestamp",
+            "title": "Created At"
+          },
+          "cuisines": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cuisine types covered",
+            "title": "Cuisines"
+          },
+          "dependencies": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Identifiers of packs this pack depends on",
+            "title": "Dependencies"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pack description",
+            "title": "Description"
+          },
+          "download_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Number of bytes actually downloaded",
+            "title": "Download Size"
+          },
+          "endpoints": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "API endpoints the pack declares",
+            "title": "Endpoints"
+          },
+          "expected_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Expected manifest digest",
+            "title": "Expected Hash"
+          },
+          "install_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Installed pack directory",
+            "title": "Install Path"
+          },
+          "installed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Timestamp of the last successful installation",
+            "title": "Installed At"
+          },
+          "installed_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of the pack that is currently installed",
+            "title": "Installed Version"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Description of the most recent failure, if any",
+            "title": "Last Error"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Canonical SPDX licence identifier",
+            "title": "License"
+          },
+          "license_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Licence assessment category",
+            "title": "License Category"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Human-readable pack name",
+            "title": "Name"
+          },
+          "pack_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stable content-pack identifier",
+            "title": "Pack Id"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Declared release date",
+            "title": "Release Date"
+          },
+          "size_actual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Installed size in bytes, measured after installation",
+            "title": "Size Actual"
+          },
+          "size_estimate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Estimated download size in bytes",
+            "title": "Size Estimate"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional manifest download URL",
+            "title": "Source Url"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lifecycle state of the pack",
+            "title": "State"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last update timestamp",
+            "title": "Updated At"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version currently offered",
+            "title": "Version"
+          }
+        },
+        "title": "ContentPackResponse",
+        "type": "object"
+      },
+      "ContentPackStartupVerificationResponse": {
+        "description": "The outcome of the start-up integrity sweep.",
+        "properties": {
+          "checked_at": {
+            "description": "When the sweep ran",
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "failed": {
+            "description": "Number of packs that failed",
+            "title": "Failed",
+            "type": "integer"
+          },
+          "results": {
+            "description": "One entry per installed pack",
+            "items": {
+              "$ref": "#/components/schemas/ContentPackVerificationResultResponse"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "verified": {
+            "description": "Number of packs that passed",
+            "title": "Verified",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "checked_at",
+          "verified",
+          "failed",
+          "results"
+        ],
+        "title": "ContentPackStartupVerificationResponse",
+        "type": "object"
+      },
+      "ContentPackStatusResponse": {
+        "description": "The read-only \"what is installed / what is out of date\" surface.",
+        "properties": {
+          "installed": {
+            "description": "Number of installed packs",
+            "title": "Installed",
+            "type": "integer"
+          },
+          "installed_packs": {
+            "description": "The installed packs",
+            "items": {
+              "$ref": "#/components/schemas/ContentPackInstalledResponse"
+            },
+            "title": "Installed Packs",
+            "type": "array"
+          },
+          "out_of_date": {
+            "description": "Number of packs with a newer version",
+            "title": "Out Of Date",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Number of packs known to the engine",
+            "title": "Total",
+            "type": "integer"
+          },
+          "update_candidates": {
+            "description": "The packs that have a newer version on offer",
+            "items": {
+              "$ref": "#/components/schemas/ContentPackUpdateCandidateResponse"
+            },
+            "title": "Update Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "installed",
+          "out_of_date",
+          "installed_packs",
+          "update_candidates"
+        ],
+        "title": "ContentPackStatusResponse",
+        "type": "object"
+      },
+      "ContentPackUpdateCandidateResponse": {
+        "description": "A pack whose offered version is newer than the installed one.",
+        "properties": {
+          "cuisines": {
+            "description": "Cuisine types covered",
+            "items": {
+              "type": "string"
+            },
+            "title": "Cuisines",
+            "type": "array"
+          },
+          "current_version": {
+            "description": "Version currently installed",
+            "title": "Current Version",
+            "type": "string"
+          },
+          "dependencies": {
+            "description": "Identifiers of packs this pack depends on",
+            "items": {
+              "type": "string"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "license": {
+            "description": "Canonical SPDX licence identifier",
+            "title": "License",
+            "type": "string"
+          },
+          "name": {
+            "description": "Human-readable pack name",
+            "title": "Name",
+            "type": "string"
+          },
+          "pack_id": {
+            "description": "Stable content-pack identifier",
+            "title": "Pack Id",
+            "type": "string"
+          },
+          "size_estimate": {
+            "description": "Estimated download size in bytes",
+            "title": "Size Estimate",
+            "type": "integer"
+          },
+          "target_version": {
+            "description": "Version on offer",
+            "title": "Target Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pack_id",
+          "name",
+          "current_version",
+          "target_version",
+          "size_estimate",
+          "cuisines",
+          "dependencies",
+          "license"
+        ],
+        "title": "ContentPackUpdateCandidateResponse",
+        "type": "object"
+      },
+      "ContentPackUpdatePlanResponse": {
+        "description": "The ordered, dependency-aware plan for updating one content pack.",
+        "properties": {
+          "blocked": {
+            "description": "Whether the update cannot proceed as it stands",
+            "title": "Blocked",
+            "type": "boolean"
+          },
+          "blocking_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the update is blocked",
+            "title": "Blocking Reason"
+          },
+          "current_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version currently installed",
+            "title": "Current Version"
+          },
+          "missing_dependencies": {
+            "description": "Dependencies that are not installed. They must be confirmed and installed separately — ATLAS never downloads them implicitly.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Dependencies",
+            "type": "array"
+          },
+          "pack_id": {
+            "description": "Stable content-pack identifier",
+            "title": "Pack Id",
+            "type": "string"
+          },
+          "steps": {
+            "description": "The steps, dependencies first",
+            "items": {
+              "$ref": "#/components/schemas/ContentPackUpdateStepResponse"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "target_version": {
+            "description": "Version on offer",
+            "title": "Target Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pack_id",
+          "target_version",
+          "steps",
+          "missing_dependencies",
+          "blocked"
+        ],
+        "title": "ContentPackUpdatePlanResponse",
+        "type": "object"
+      },
+      "ContentPackUpdateStepResponse": {
+        "description": "One step of a dependency-aware update plan.",
+        "properties": {
+          "action": {
+            "description": "What has to happen — one of update, install, current, unavailable",
+            "title": "Action",
+            "type": "string"
+          },
+          "current_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version currently installed",
+            "title": "Current Version"
+          },
+          "pack_id": {
+            "description": "Stable content-pack identifier",
+            "title": "Pack Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the step is not satisfied",
+            "title": "Reason"
+          },
+          "satisfied": {
+            "description": "Whether this step needs no further action",
+            "title": "Satisfied",
+            "type": "boolean"
+          },
+          "target_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version on offer",
+            "title": "Target Version"
+          }
+        },
+        "required": [
+          "pack_id",
+          "action",
+          "satisfied"
+        ],
+        "title": "ContentPackUpdateStepResponse",
+        "type": "object"
+      },
+      "ContentPackVerificationResultResponse": {
+        "description": "The outcome of re-verifying one installed pack.",
+        "properties": {
+          "actual_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed digest",
+            "title": "Actual Hash"
+          },
+          "checked_at": {
+            "description": "When the check ran",
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the check failed",
+            "title": "Error"
+          },
+          "expected_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Expected digest",
+            "title": "Expected Hash"
+          },
+          "pack_id": {
+            "description": "Stable content-pack identifier",
+            "title": "Pack Id",
+            "type": "string"
+          },
+          "status": {
+            "description": "verified or failed",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pack_id",
+          "status",
+          "checked_at"
+        ],
+        "title": "ContentPackVerificationResultResponse",
+        "type": "object"
+      },
+      "ContentPageResponse": {
+        "description": "A page of content records.\n\nThe field names match the pagination contract in\n:mod:`atlas.core.api.versioning` exactly.",
+        "properties": {
+          "items": {
+            "description": "Records on this page",
+            "items": {
+              "$ref": "#/components/schemas/ContentResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "description": "1-based page number",
+            "title": "Page",
+            "type": "integer"
+          },
+          "per_page": {
+            "description": "Number of records per page",
+            "title": "Per Page",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Total number of matching records",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "per_page",
+          "total",
+          "items"
+        ],
+        "title": "ContentPageResponse",
+        "type": "object"
+      },
+      "ContentResponse": {
+        "description": "A content record.\n\nEvery field is optional because the ``fields`` query parameter may select\na subset of them. Fields that were not selected are **absent** from the\nresponse body rather than being reported as ``null``.",
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Content body",
+            "title": "Body"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Creation timestamp",
+            "title": "Created At"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Database primary key",
+            "title": "Id"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Normalised, sorted tags",
+            "title": "Tags"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Content title",
+            "title": "Title"
+          }
+        },
+        "title": "ContentResponse",
+        "type": "object"
+      },
+      "ContentStatsResponse": {
+        "description": "Aggregate statistics about the content library.",
+        "properties": {
+          "tagged": {
+            "description": "Number of records carrying tags",
+            "title": "Tagged",
+            "type": "integer"
+          },
+          "tags": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Tag name to number of records carrying that tag",
+            "title": "Tags",
+            "type": "object"
+          },
+          "total": {
+            "description": "Total number of content records",
+            "title": "Total",
+            "type": "integer"
+          },
+          "untagged": {
+            "description": "Number of records without tags",
+            "title": "Untagged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "tagged",
+          "untagged",
+          "tags"
+        ],
+        "title": "ContentStatsResponse",
+        "type": "object"
+      },
+      "ContentTagListResponse": {
+        "description": "The tags present in the content library.",
+        "properties": {
+          "tags": {
+            "description": "Tags ordered by descending usage",
+            "items": {
+              "$ref": "#/components/schemas/ContentTagResponse"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "total": {
+            "description": "Number of distinct tags",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "tags"
+        ],
+        "title": "ContentTagListResponse",
+        "type": "object"
+      },
+      "ContentTagResponse": {
+        "description": "A single tag and the number of records carrying it.",
+        "properties": {
+          "count": {
+            "description": "Number of records carrying the tag",
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "description": "Normalised tag name",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "ContentTagResponse",
+        "type": "object"
+      },
+      "ContentUpdateRequest": {
+        "description": "Request body for a partial content update.\n\nOmitted fields keep their current value. An explicit ``tags`` list\nreplaces the existing tags, so an empty list clears them.",
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 1000000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Replacement body",
+            "title": "Body"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Replacement tag list — an empty list clears the tags",
+            "title": "Tags"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Replacement title",
+            "title": "Title"
+          }
+        },
+        "title": "ContentUpdateRequest",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "LoginRequest": {
+        "description": "Request body for user login.",
+        "example": {
+          "password": "example-password",
+          "username": "demo_user"
+        },
+        "properties": {
+          "password": {
+            "description": "Plaintext password",
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "username": {
+            "description": "Username",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "type": "object"
+      },
+      "LoginResponse": {
+        "description": "Response body for successful login.",
+        "example": {
+          "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+          "expires_in": 3600,
+          "token_type": "bearer",
+          "user": {
+            "email": "demo@example.com",
+            "id": 1,
+            "roles": [
+              "editor"
+            ],
+            "username": "demo_user"
+          }
+        },
+        "properties": {
+          "access_token": {
+            "description": "JWT bearer token",
+            "title": "Access Token",
+            "type": "string"
+          },
+          "expires_in": {
+            "description": "Token lifetime in seconds",
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "token_type": {
+            "default": "bearer",
+            "description": "Token type",
+            "title": "Token Type",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserSummary",
+            "description": "Authenticated user profile"
+          }
+        },
+        "required": [
+          "access_token",
+          "expires_in",
+          "user"
+        ],
+        "title": "LoginResponse",
+        "type": "object"
+      },
+      "LogoutResponse": {
+        "description": "Response confirming a successful logout.",
+        "properties": {
+          "revoked": {
+            "description": "Whether a token was actually revoked",
+            "title": "Revoked",
+            "type": "boolean"
+          },
+          "status": {
+            "description": "Outcome of the logout request",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "revoked"
+        ],
+        "title": "LogoutResponse",
+        "type": "object"
+      },
+      "PasswordChangeRequest": {
+        "description": "Request body for changing user password.",
+        "example": {
+          "current_password": "example-current-password",
+          "new_password": "example-new-password"
+        },
+        "properties": {
+          "current_password": {
+            "description": "Current password",
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "description": "New password",
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChangeRequest",
+        "type": "object"
+      },
+      "PermissionCheck": {
+        "description": "Result of a permission check.",
+        "properties": {
+          "allowed": {
+            "description": "Whether the operation is allowed",
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reason if denied",
+            "title": "Reason"
+          },
+          "suggested_roles": {
+            "description": "Roles that would allow this operation",
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "title": "PermissionCheck",
+        "type": "object"
+      },
+      "UserRole": {
+        "description": "Role assignment for a user.",
+        "properties": {
+          "granted_at": {
+            "description": "ISO timestamp when role was granted",
+            "title": "Granted At",
+            "type": "string"
+          },
+          "role": {
+            "description": "Role name (admin, editor, viewer)",
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "granted_at"
+        ],
+        "title": "UserRole",
+        "type": "object"
+      },
+      "UserSummary": {
+        "description": "Minimal user info for JWT tokens and API responses.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "User email",
+            "title": "Email"
+          },
+          "id": {
+            "description": "Database primary key",
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "default": true,
+            "description": "Whether the user account is active",
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "roles": {
+            "description": "List of assigned role names",
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "username": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username"
+        ],
+        "title": "UserSummary",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "in": "header",
+        "name": "X-API-Key",
+        "type": "apiKey"
+      },
+      "Bearer": {
+        "description": "JWT access token issued by POST /auth/login",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Modular monolith core engine — FastAPI backend for the ATLAS offline-first platform",
+    "title": "Atlas Core Engine",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Root  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Root API endpoint",
+        "tags": [
+          "root"
+        ]
+      }
+    },
+    "/api-versions": {
+      "get": {
+        "description": "Return a list of available API versions and their status.",
+        "operationId": "api_versions_api_versions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "items": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "title": "Response Api Versions Api Versions Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List available API versions",
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/v1/content": {
+      "get": {
+        "description": "Return a filtered, sorted page of content records. Reads are public so that the library can be browsed without a session.",
+        "operationId": "list_content_endpoint_api_v1_content_get",
+        "parameters": [
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of records per page",
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Number of records per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Per Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Field to sort by — one of id, title, created_at",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "id",
+              "description": "Field to sort by — one of id, title, created_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sort direction — asc or desc",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "asc",
+              "description": "Sort direction — asc or desc",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only records carrying this tag (repeatable)",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only records carrying this tag (repeatable)",
+              "title": "Tag"
+            }
+          },
+          {
+            "description": "Only records created at or after this instant",
+            "in": "query",
+            "name": "created_after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only records created at or after this instant",
+              "title": "Created After"
+            }
+          },
+          {
+            "description": "Only records created at or before this instant",
+            "in": "query",
+            "name": "created_before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only records created at or before this instant",
+              "title": "Created Before"
+            }
+          },
+          {
+            "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+              "title": "Fields"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List content records",
+        "tags": [
+          "content v1"
+        ]
+      },
+      "post": {
+        "description": "Create a new content record. Requires authentication.",
+        "operationId": "create_content_endpoint_api_v1_content_post",
+        "parameters": [
+          {
+            "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+              "title": "Fields"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Create a content record",
+        "tags": [
+          "content v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs": {
+      "get": {
+        "description": "Return a filtered, sorted page of the content packs the engine knows about. Requires authentication.",
+        "operationId": "list_content_packs_endpoint_api_v1_content_packs_get",
+        "parameters": [
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of records per page",
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Number of records per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Per Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Field to sort by — one of pack_id, name, version, size_estimate, state, created_at, updated_at",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "pack_id",
+              "description": "Field to sort by — one of pack_id, name, version, size_estimate, state, created_at, updated_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sort direction — asc or desc",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "asc",
+              "description": "Sort direction — asc or desc",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only packs in this lifecycle state — one of discovered, deferred, confirmed, downloading, paused, verifying, installed, failed, corrupted, cancelled, removed",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only packs in this lifecycle state — one of discovered, deferred, confirmed, downloading, paused, verifying, installed, failed, corrupted, cancelled, removed",
+              "title": "State"
+            }
+          },
+          {
+            "description": "Only packs covering this cuisine",
+            "in": "query",
+            "name": "cuisine",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only packs covering this cuisine",
+              "title": "Cuisine"
+            }
+          },
+          {
+            "description": "Only packs that are enabled — a pack is disabled when every one of its cuisines has been disabled by the user",
+            "in": "query",
+            "name": "enabled_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only packs that are enabled — a pack is disabled when every one of its cuisines has been disabled by the user",
+              "title": "Enabled Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Comma-separated list of fields to return — pack_id, name, version, description, cuisines, license, license_category, attribution_required, attribution, size_estimate, size_actual, download_size, expected_hash, actual_hash, installed_hash, state, source_url, install_path, installed_version, endpoints, dependencies, release_date, enabled, confirmed_at, installed_at, last_error, created_at, updated_at",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated list of fields to return — pack_id, name, version, description, cuisines, license, license_category, attribution_required, attribution, size_estimate, size_actual, download_size, expected_hash, actual_hash, installed_hash, state, source_url, install_path, installed_version, endpoints, dependencies, release_date, enabled, confirmed_at, installed_at, last_error, created_at, updated_at",
+              "title": "Fields"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List content packs",
+        "tags": [
+          "content-packs v1"
+        ]
+      },
+      "post": {
+        "description": "Register or refresh the manifest of a content pack. Registration never installs anything: the pack is offered for download and the user must confirm it first. Requires the admin role.",
+        "operationId": "register_content_pack_endpoint_api_v1_content_packs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPackManifestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Register a content-pack manifest",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/cuisines": {
+      "get": {
+        "description": "Return every known cuisine together with the user's enable/disable choice and the number of packs that cover it.",
+        "operationId": "content_pack_cuisines_endpoint_api_v1_content_packs_cuisines_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackCuisineListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List the cuisine categories and their state",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/cuisines/{cuisine}": {
+      "put": {
+        "description": "Enable or disable every pack of a cuisine. The choice is persisted, so it survives a restart, and the catalogue listing honours it.",
+        "operationId": "set_content_pack_cuisine_endpoint_api_v1_content_packs_cuisines__cuisine__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cuisine",
+            "required": true,
+            "schema": {
+              "title": "Cuisine",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPackCuisineUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackCuisineResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Enable or disable a cuisine category",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/startup-verification": {
+      "post": {
+        "description": "Run the start-up integrity sweep: every installed pack is re-hashed against its recorded digest and a pack that no longer matches is rolled back. The sweep is entirely local, so it works while offline, and it is idempotent.",
+        "operationId": "content_pack_startup_verification_endpoint_api_v1_content_packs_startup_verification_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackStartupVerificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Re-verify every installed content pack",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/status": {
+      "get": {
+        "description": "Return the read-only installation and update status of the content-pack catalogue. The status is assembled from the local catalogue only, so it is available offline and never downloads anything.",
+        "operationId": "content_pack_status_endpoint_api_v1_content_packs_status_get",
+        "parameters": [
+          {
+            "description": "Only report packs that are currently enabled",
+            "in": "query",
+            "name": "enabled_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only report packs that are currently enabled",
+              "title": "Enabled Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Show what is installed and what is out of date",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/{pack_id}": {
+      "delete": {
+        "description": "Remove the installed pack from disk and mark the record as removed.",
+        "operationId": "remove_content_pack_endpoint_api_v1_content_packs__pack_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Remove an installed content pack",
+        "tags": [
+          "content-packs v1"
+        ]
+      },
+      "get": {
+        "description": "Return a single content pack by its identifier.",
+        "operationId": "get_content_pack_endpoint_api_v1_content_packs__pack_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated list of fields to return — pack_id, name, version, description, cuisines, license, license_category, attribution_required, attribution, size_estimate, size_actual, download_size, expected_hash, actual_hash, installed_hash, state, source_url, install_path, installed_version, endpoints, dependencies, release_date, enabled, confirmed_at, installed_at, last_error, created_at, updated_at",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated list of fields to return — pack_id, name, version, description, cuisines, license, license_category, attribution_required, attribution, size_estimate, size_actual, download_size, expected_hash, actual_hash, installed_hash, state, source_url, install_path, installed_version, endpoints, dependencies, release_date, enabled, confirmed_at, installed_at, last_error, created_at, updated_at",
+              "title": "Fields"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get a content pack",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/{pack_id}/attribution": {
+      "put": {
+        "description": "Record the attribution text that must be displayed for a pack. Requires the admin role.",
+        "operationId": "set_attribution_endpoint_api_v1_content_packs__pack_id__attribution_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPackAttributionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Record a content pack's attribution",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/{pack_id}/cancel": {
+      "post": {
+        "description": "Cancel a pending content-pack download.",
+        "operationId": "cancel_content_pack_endpoint_api_v1_content_packs__pack_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Cancel a content-pack download",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/{pack_id}/confirm": {
+      "post": {
+        "description": "Record the explicit user confirmation that authorises a download. No download may begin before this call succeeds.",
+        "operationId": "confirm_content_pack_endpoint_api_v1_content_packs__pack_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Confirm a content-pack download",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/{pack_id}/defer": {
+      "post": {
+        "description": "Postpone the decision to download a content pack.",
+        "operationId": "defer_content_pack_endpoint_api_v1_content_packs__pack_id__defer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Defer a content-pack download",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/{pack_id}/install": {
+      "post": {
+        "description": "Download the confirmed pack, verify its SHA-256 digest against the manifest and install it atomically. The pack must have been confirmed by the requesting user; without that confirmation the request is refused.",
+        "operationId": "install_content_pack_endpoint_api_v1_content_packs__pack_id__install_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Download, verify and install a content pack",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/{pack_id}/pause": {
+      "post": {
+        "description": "Pause a pending or failing content-pack download.",
+        "operationId": "pause_content_pack_endpoint_api_v1_content_packs__pack_id__pause_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Pause a content-pack download",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/{pack_id}/resume": {
+      "post": {
+        "description": "Resume a paused download by re-arming its confirmed request.",
+        "operationId": "resume_content_pack_endpoint_api_v1_content_packs__pack_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Resume a paused content-pack download",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/{pack_id}/retry": {
+      "post": {
+        "description": "Re-arm a failed or corrupted download for another attempt.",
+        "operationId": "retry_content_pack_endpoint_api_v1_content_packs__pack_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Retry a failed content-pack download",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/{pack_id}/update-plan": {
+      "get": {
+        "description": "Return the ordered plan that brings the pack to the version on offer. Dependencies come first; a dependency that is not installed is reported as missing and never downloaded implicitly — it has to be confirmed and installed separately.",
+        "operationId": "content_pack_update_plan_endpoint_api_v1_content_packs__pack_id__update_plan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackUpdatePlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Show the dependency-aware update plan",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content-packs/{pack_id}/verify": {
+      "get": {
+        "description": "Re-verify an installed pack against its manifest hash. The check is entirely local, so it works while offline.",
+        "operationId": "verify_content_pack_endpoint_api_v1_content_packs__pack_id__verify_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Re-verify an installed content pack",
+        "tags": [
+          "content-packs v1"
+        ]
+      }
+    },
+    "/api/v1/content/search": {
+      "get": {
+        "description": "Full-text search across the content library, backed by the SQLite FTS5 index and its synchronisation triggers.",
+        "operationId": "search_content_endpoint_api_v1_content_search_get",
+        "parameters": [
+          {
+            "description": "Full-text search query",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "Full-text search query",
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of records per page",
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Number of records per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Per Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+              "title": "Fields"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search content",
+        "tags": [
+          "content v1"
+        ]
+      }
+    },
+    "/api/v1/content/{content_id}": {
+      "delete": {
+        "description": "Delete a content record. Requires authentication.",
+        "operationId": "delete_content_endpoint_api_v1_content__content_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "content_id",
+            "required": true,
+            "schema": {
+              "title": "Content Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Delete a content record",
+        "tags": [
+          "content v1"
+        ]
+      },
+      "get": {
+        "description": "Return a single content record by its identifier.",
+        "operationId": "get_content_endpoint_api_v1_content__content_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "content_id",
+            "required": true,
+            "schema": {
+              "title": "Content Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+              "title": "Fields"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get a content record",
+        "tags": [
+          "content v1"
+        ]
+      },
+      "patch": {
+        "description": "Apply a partial update to a content record. Requires authentication.",
+        "operationId": "update_content_endpoint_api_v1_content__content_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "content_id",
+            "required": true,
+            "schema": {
+              "title": "Content Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+              "title": "Fields"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Update a content record",
+        "tags": [
+          "content v1"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "description": "Verify the API and database are operational.",
+        "operationId": "v1_health_check_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response V1 Health Check Api V1 Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health check at API v1",
+        "tags": [
+          "api v1"
+        ]
+      }
+    },
+    "/api/v2/content": {
+      "get": {
+        "description": "Return a filtered, sorted page of content records. Reads are public so that the library can be browsed without a session.",
+        "operationId": "list_content_endpoint_api_v2_content_get",
+        "parameters": [
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of records per page",
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Number of records per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Per Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Field to sort by — one of id, title, created_at",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "id",
+              "description": "Field to sort by — one of id, title, created_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sort direction — asc or desc",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "asc",
+              "description": "Sort direction — asc or desc",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only records carrying this tag (repeatable)",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only records carrying this tag (repeatable)",
+              "title": "Tag"
+            }
+          },
+          {
+            "description": "Only records created at or after this instant",
+            "in": "query",
+            "name": "created_after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only records created at or after this instant",
+              "title": "Created After"
+            }
+          },
+          {
+            "description": "Only records created at or before this instant",
+            "in": "query",
+            "name": "created_before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only records created at or before this instant",
+              "title": "Created Before"
+            }
+          },
+          {
+            "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+              "title": "Fields"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List content records",
+        "tags": [
+          "content v2"
+        ]
+      },
+      "post": {
+        "description": "Create a new content record. Requires authentication.",
+        "operationId": "create_content_endpoint_api_v2_content_post",
+        "parameters": [
+          {
+            "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+              "title": "Fields"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Create a content record",
+        "tags": [
+          "content v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs": {
+      "get": {
+        "description": "Return a filtered, sorted page of the content packs the engine knows about. Requires authentication.",
+        "operationId": "list_content_packs_endpoint_api_v2_content_packs_get",
+        "parameters": [
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of records per page",
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Number of records per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Per Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Field to sort by — one of pack_id, name, version, size_estimate, state, created_at, updated_at",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "pack_id",
+              "description": "Field to sort by — one of pack_id, name, version, size_estimate, state, created_at, updated_at",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sort direction — asc or desc",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "asc",
+              "description": "Sort direction — asc or desc",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only packs in this lifecycle state — one of discovered, deferred, confirmed, downloading, paused, verifying, installed, failed, corrupted, cancelled, removed",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only packs in this lifecycle state — one of discovered, deferred, confirmed, downloading, paused, verifying, installed, failed, corrupted, cancelled, removed",
+              "title": "State"
+            }
+          },
+          {
+            "description": "Only packs covering this cuisine",
+            "in": "query",
+            "name": "cuisine",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only packs covering this cuisine",
+              "title": "Cuisine"
+            }
+          },
+          {
+            "description": "Only packs that are enabled — a pack is disabled when every one of its cuisines has been disabled by the user",
+            "in": "query",
+            "name": "enabled_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only packs that are enabled — a pack is disabled when every one of its cuisines has been disabled by the user",
+              "title": "Enabled Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Comma-separated list of fields to return — pack_id, name, version, description, cuisines, license, license_category, attribution_required, attribution, size_estimate, size_actual, download_size, expected_hash, actual_hash, installed_hash, state, source_url, install_path, installed_version, endpoints, dependencies, release_date, enabled, confirmed_at, installed_at, last_error, created_at, updated_at",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated list of fields to return — pack_id, name, version, description, cuisines, license, license_category, attribution_required, attribution, size_estimate, size_actual, download_size, expected_hash, actual_hash, installed_hash, state, source_url, install_path, installed_version, endpoints, dependencies, release_date, enabled, confirmed_at, installed_at, last_error, created_at, updated_at",
+              "title": "Fields"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List content packs",
+        "tags": [
+          "content-packs v2"
+        ]
+      },
+      "post": {
+        "description": "Register or refresh the manifest of a content pack. Registration never installs anything: the pack is offered for download and the user must confirm it first. Requires the admin role.",
+        "operationId": "register_content_pack_endpoint_api_v2_content_packs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPackManifestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Register a content-pack manifest",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/cuisines": {
+      "get": {
+        "description": "Return every known cuisine together with the user's enable/disable choice and the number of packs that cover it.",
+        "operationId": "content_pack_cuisines_endpoint_api_v2_content_packs_cuisines_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackCuisineListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List the cuisine categories and their state",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/cuisines/{cuisine}": {
+      "put": {
+        "description": "Enable or disable every pack of a cuisine. The choice is persisted, so it survives a restart, and the catalogue listing honours it.",
+        "operationId": "set_content_pack_cuisine_endpoint_api_v2_content_packs_cuisines__cuisine__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cuisine",
+            "required": true,
+            "schema": {
+              "title": "Cuisine",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPackCuisineUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackCuisineResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Enable or disable a cuisine category",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/license-policy": {
+      "get": {
+        "description": "Return the curated SPDX licence catalogue ATLAS validates against, together with the assessment of each identifier.",
+        "operationId": "content_pack_licenses_endpoint_api_v2_content_packs_license_policy_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackLicenceListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List the supported SPDX licences",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/startup-verification": {
+      "post": {
+        "description": "Run the start-up integrity sweep: every installed pack is re-hashed against its recorded digest and a pack that no longer matches is rolled back. The sweep is entirely local, so it works while offline, and it is idempotent.",
+        "operationId": "content_pack_startup_verification_endpoint_api_v2_content_packs_startup_verification_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackStartupVerificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Re-verify every installed content pack",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/status": {
+      "get": {
+        "description": "Return the read-only installation and update status of the content-pack catalogue. The status is assembled from the local catalogue only, so it is available offline and never downloads anything.",
+        "operationId": "content_pack_status_endpoint_api_v2_content_packs_status_get",
+        "parameters": [
+          {
+            "description": "Only report packs that are currently enabled",
+            "in": "query",
+            "name": "enabled_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only report packs that are currently enabled",
+              "title": "Enabled Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Show what is installed and what is out of date",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/{pack_id}": {
+      "delete": {
+        "description": "Remove the installed pack from disk and mark the record as removed.",
+        "operationId": "remove_content_pack_endpoint_api_v2_content_packs__pack_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Remove an installed content pack",
+        "tags": [
+          "content-packs v2"
+        ]
+      },
+      "get": {
+        "description": "Return a single content pack by its identifier.",
+        "operationId": "get_content_pack_endpoint_api_v2_content_packs__pack_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated list of fields to return — pack_id, name, version, description, cuisines, license, license_category, attribution_required, attribution, size_estimate, size_actual, download_size, expected_hash, actual_hash, installed_hash, state, source_url, install_path, installed_version, endpoints, dependencies, release_date, enabled, confirmed_at, installed_at, last_error, created_at, updated_at",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated list of fields to return — pack_id, name, version, description, cuisines, license, license_category, attribution_required, attribution, size_estimate, size_actual, download_size, expected_hash, actual_hash, installed_hash, state, source_url, install_path, installed_version, endpoints, dependencies, release_date, enabled, confirmed_at, installed_at, last_error, created_at, updated_at",
+              "title": "Fields"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get a content pack",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/{pack_id}/attribution": {
+      "put": {
+        "description": "Record the attribution text that must be displayed for a pack. Requires the admin role.",
+        "operationId": "set_attribution_endpoint_api_v2_content_packs__pack_id__attribution_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPackAttributionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Record a content pack's attribution",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/{pack_id}/cancel": {
+      "post": {
+        "description": "Cancel a pending content-pack download.",
+        "operationId": "cancel_content_pack_endpoint_api_v2_content_packs__pack_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Cancel a content-pack download",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/{pack_id}/confirm": {
+      "post": {
+        "description": "Record the explicit user confirmation that authorises a download. No download may begin before this call succeeds.",
+        "operationId": "confirm_content_pack_endpoint_api_v2_content_packs__pack_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Confirm a content-pack download",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/{pack_id}/defer": {
+      "post": {
+        "description": "Postpone the decision to download a content pack.",
+        "operationId": "defer_content_pack_endpoint_api_v2_content_packs__pack_id__defer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Defer a content-pack download",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/{pack_id}/install": {
+      "post": {
+        "description": "Download the confirmed pack, verify its SHA-256 digest against the manifest and install it atomically. The pack must have been confirmed by the requesting user; without that confirmation the request is refused.",
+        "operationId": "install_content_pack_endpoint_api_v2_content_packs__pack_id__install_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Download, verify and install a content pack",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/{pack_id}/pause": {
+      "post": {
+        "description": "Pause a pending or failing content-pack download.",
+        "operationId": "pause_content_pack_endpoint_api_v2_content_packs__pack_id__pause_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Pause a content-pack download",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/{pack_id}/resume": {
+      "post": {
+        "description": "Resume a paused download by re-arming its confirmed request.",
+        "operationId": "resume_content_pack_endpoint_api_v2_content_packs__pack_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Resume a paused content-pack download",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/{pack_id}/retry": {
+      "post": {
+        "description": "Re-arm a failed or corrupted download for another attempt.",
+        "operationId": "retry_content_pack_endpoint_api_v2_content_packs__pack_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Retry a failed content-pack download",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/{pack_id}/update-plan": {
+      "get": {
+        "description": "Return the ordered plan that brings the pack to the version on offer. Dependencies come first; a dependency that is not installed is reported as missing and never downloaded implicitly — it has to be confirmed and installed separately.",
+        "operationId": "content_pack_update_plan_endpoint_api_v2_content_packs__pack_id__update_plan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackUpdatePlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Show the dependency-aware update plan",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content-packs/{pack_id}/verify": {
+      "get": {
+        "description": "Re-verify an installed pack against its manifest hash. The check is entirely local, so it works while offline.",
+        "operationId": "verify_content_pack_endpoint_api_v2_content_packs__pack_id__verify_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Re-verify an installed content pack",
+        "tags": [
+          "content-packs v2"
+        ]
+      }
+    },
+    "/api/v2/content/search": {
+      "get": {
+        "description": "Full-text search across the content library, backed by the SQLite FTS5 index and its synchronisation triggers.",
+        "operationId": "search_content_endpoint_api_v2_content_search_get",
+        "parameters": [
+          {
+            "description": "Full-text search query",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "Full-text search query",
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of records per page",
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Number of records per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Per Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+              "title": "Fields"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search content",
+        "tags": [
+          "content v2"
+        ]
+      }
+    },
+    "/api/v2/content/stats": {
+      "get": {
+        "description": "Return aggregate statistics about the content library.",
+        "operationId": "content_stats_endpoint_api_v2_content_stats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentStatsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Content library statistics",
+        "tags": [
+          "content v2"
+        ]
+      }
+    },
+    "/api/v2/content/tags": {
+      "get": {
+        "description": "Return every tag in the library with its usage count.",
+        "operationId": "content_tags_endpoint_api_v2_content_tags_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentTagListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List content tags",
+        "tags": [
+          "content v2"
+        ]
+      }
+    },
+    "/api/v2/content/{content_id}": {
+      "delete": {
+        "description": "Delete a content record. Requires authentication.",
+        "operationId": "delete_content_endpoint_api_v2_content__content_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "content_id",
+            "required": true,
+            "schema": {
+              "title": "Content Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Delete a content record",
+        "tags": [
+          "content v2"
+        ]
+      },
+      "get": {
+        "description": "Return a single content record by its identifier.",
+        "operationId": "get_content_endpoint_api_v2_content__content_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "content_id",
+            "required": true,
+            "schema": {
+              "title": "Content Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+              "title": "Fields"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get a content record",
+        "tags": [
+          "content v2"
+        ]
+      },
+      "patch": {
+        "description": "Apply a partial update to a content record. Requires authentication.",
+        "operationId": "update_content_endpoint_api_v2_content__content_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "content_id",
+            "required": true,
+            "schema": {
+              "title": "Content Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated list of fields to return — id, title, body, tags, created_at",
+              "title": "Fields"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Update a content record",
+        "tags": [
+          "content v2"
+        ]
+      }
+    },
+    "/api/v2/health": {
+      "get": {
+        "description": "Verify the API and database are operational.",
+        "operationId": "v2_health_check_api_v2_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response V2 Health Check Api V2 Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health check at API v2",
+        "tags": [
+          "api v2"
+        ]
+      }
+    },
+    "/auth/admin/users": {
+      "get": {
+        "description": "List every user account. Requires the ``admin`` role.",
+        "operationId": "admin_list_users_auth_admin_users_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UserSummary"
+                  },
+                  "title": "Response Admin List Users Auth Admin Users Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List all users (admin only)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/admin/users/{user_id}/roles/{role}": {
+      "post": {
+        "description": "Grant ``role`` to the user identified by ``user_id``.",
+        "operationId": "admin_grant_role_auth_admin_users__user_id__roles__role__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "title": "Role",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Grant a role to a user (admin only)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/api-keys": {
+      "get": {
+        "description": "List the API keys belonging to the authenticated user.",
+        "operationId": "list_api_keys_auth_api_keys_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ApiKeyResponse"
+                  },
+                  "title": "Response List Api Keys Auth Api Keys Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "List API keys",
+        "tags": [
+          "auth"
+        ]
+      },
+      "post": {
+        "description": "Mint a new API key for the authenticated user.\n\nThe plaintext key is returned in this response only. It is stored hashed\nand cannot be retrieved again.",
+        "operationId": "create_api_key_auth_api_keys_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiKeyCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyCreatedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Create an API key",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/api-keys/whoami": {
+      "get": {
+        "description": "Return the identity associated with the presented ``X-API-Key``.",
+        "operationId": "api_key_identity_auth_api_keys_whoami_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Identify the caller of an API key",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/api-keys/{key_id}": {
+      "delete": {
+        "description": "Deactivate one of the authenticated user's API keys.",
+        "operationId": "revoke_api_key_auth_api_keys__key_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key_id",
+            "required": true,
+            "schema": {
+              "title": "Key Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Revoke an API key",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/check-permission": {
+      "post": {
+        "description": "Report whether the authenticated user may perform admin operations.",
+        "operationId": "check_permission_auth_check_permission_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Check permission",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "description": "Authenticate a user and return an access token.\n\nReturns 401 with a generic message for both an unknown username and an\nincorrect password, so the endpoint cannot be used to enumerate accounts.",
+        "operationId": "login_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "User login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "description": "Revoke the presented access token.\n\nThe token identifier (``jti``) is recorded in the revocation table; any\nlater request presenting that token is rejected even if it has not yet\nexpired.",
+        "operationId": "logout_auth_logout_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "User logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "description": "Return the profile of the authenticated user.",
+        "operationId": "read_current_user_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Get current user info",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/password-change": {
+      "post": {
+        "description": "Change the current user's password.\n\nThe current password must be supplied. On success every outstanding\ntoken for the user is invalidated: the account's token version is bumped,\nand access tokens carry the version they were issued under.",
+        "operationId": "change_password_auth_password_change_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Change Password Auth Password Change Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Change password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/roles": {
+      "get": {
+        "description": "Return the roles granted to the authenticated user.",
+        "operationId": "list_roles_auth_roles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UserRole"
+                  },
+                  "title": "Response List Roles Auth Roles Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "List user roles",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Check Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health check",
+        "tags": [
+          "root"
+        ]
+      }
+    }
+  }
+}

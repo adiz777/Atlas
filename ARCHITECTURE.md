@@ -13,31 +13,30 @@ Project ATLAS follows a **modular monolith** architecture where:
 ### Module Structure
 
 ```
-atlas/
-  ├─ core/                   # Core engine (Python FastAPI)
-  │   ├─ api/                # Versioned API endpoints (/v1, /v2)
-  │   │   ├─ errors.py       # Contract error envelope + exception handlers
-  │   │   ├─ content.py      # Shared content router (mounted at v1 and v2)
-  │   │   ├─ versioning.py   # Contract standards + compatibility policy
-  │   │   ├─ v1/             # v1 routers (health, content)
-  │   │   └─ v2/             # v2 routers (health, content, content extras)
-  │   ├─ db/                 # Database layer (SQLite FTS5, optional PostgreSQL)
-  │   ├─ models/             # Pydantic/SQLModel models
-  │   ├─ security/           # JWT issuance, RBAC, API keys, /auth routes
-  │   └─ services/           # Business logic services (framework-free)
-  │       └─ content.py      # Content persistence, validation and FTS5 search
-  ├─ desktop/                # Tauri 2 desktop application (React + TS)
-  │   ├─ src/               # Frontend source
-  │   └─ tauri/             # Tauri backend configuration
-  ├─ android/                # Android module (Kotlin + Jetpack Compose)
-  ├─ content/                # Content-pack management system
-  │   ├─ packs/              # Registered content packs with metadata
-  │   ├─ licenses/           # License verification and attribution
-  │   └─ download/           # Download management with integrity verification
-  ├─ packages/               # Shared npm/pip packages
-  │   ├─ api-types/          # Shared TypeScript/Python types
-  │   └─ utils/              # Shared utilities
-  └─ docs/                   # Project documentation
+atlas/                    # Core engine (Python package)
+  core/                   # Core engine (Python FastAPI)
+  │   ├─ api/             # Versioned API endpoints (/v1, /v2)
+  │   │   ├─ errors.py    # Contract error envelope + exception handlers
+  │   │   ├─ content.py   # Shared content router (mounted at v1 and v2)
+  │   │   ├─ versioning.py# Contract standards + compatibility policy
+  │   │   ├─ v1/          # v1 routers (health, content)
+  │   │   └─ v2/          # v2 routers (health, content, content extras)
+  │   ├─ db/              # Database layer (SQLite FTS5, optional PostgreSQL)
+  │   ├─ models/          # Pydantic/SQLModel models
+  │   ├─ security/        # JWT issuance, RBAC, API keys, /auth routes
+  │   └─ services/        # Business logic services (framework-free)
+  │       └─ content.py   # Content persistence, validation and FTS5 search
+desktop/                   # Tauri 2 desktop client (React + TS) — D032
+  ├─ src/                  # React + TypeScript front end
+  └─ src-tauri/            # Rust crate, Tauri config, capabilities, icons
+android/                   # Android module (Kotlin + Jetpack Compose)
+content/                   # Content-pack management system
+  ├─ packs/                # Registered content packs with metadata
+  ├─ licenses/             # License verification and attribution
+  └─ download/             # Download management with integrity verification
+packages/                  # Shared npm packages
+  └─ api-contracts/        # Committed OpenAPI document + generated client types (D033)
+docs/                      # Project documentation
 ```
 
 ### API Design
@@ -395,6 +394,103 @@ installation moved aside first and restored if anything fails. A failed or
 corrupted download therefore never leaves a half-installed pack behind and
 never disturbs a pack that is already installed.
 
+### Desktop Client as Implemented (T201)
+
+The desktop application lives in `desktop/` at the repository root — the React
+front end in `desktop/src/`, the Rust crate in `desktop/src-tauri/` (D032). It is
+a **thin secure shell** around the core engine: the business logic stays in the
+Python service, and the desktop client contributes an interface, a credential
+boundary and a process boundary.
+
+```
+desktop/
+  package.json                  # @atlas/desktop workspace package
+  vite.config.ts                # Vite + React build; proxies /api to the core engine in dev
+  eslint.config.js
+  tsconfig.json                 # strict
+  src/
+    main.tsx                    # React entry point
+    App.tsx                     # the application shell and launch sequence
+    styles.css
+    lib/ipc.ts                  # the typed Tauri command bridge
+    lib/format.ts               # byte/size/date formatting
+    hooks/useDesktopBackend.ts  # the launch sequence and the panel state
+    components/                 # EngineStatusBar, StartupVerificationPanel,
+                                # ContentPackPanel, CuisinePanel
+    test/setup.ts
+  src-tauri/
+    Cargo.toml                  # atlas-desktop / atlas_desktop_lib
+    build.rs
+    tauri.conf.json             # window, CSP, frontendDist
+    capabilities/default.json   # core:default only
+    icons/                      # generated icon set (~376 KB)
+    src/
+      main.rs                   # the Windows-subsystem entry point
+      lib.rs                    # app setup and the command registry
+      commands.rs               # the eight Tauri commands
+      core_client.rs            # the loopback HTTP client and the route allow-list
+      core_process.rs           # the fixed-argv / env-allow-list engine spawn
+      credentials.rs            # keyring → env resolution, SecretString
+      settings.rs               # environment configuration and the loopback check
+      error.rs                  # the DesktopError → {code, message} envelope
+    tests/core_client.rs        # the live contract test (ignored by default)
+```
+
+#### The IPC boundary
+
+The webview can ask for exactly eight operations, and nothing else:
+
+| Command | Purpose |
+|---------|---------|
+| `core_health` | Read the engine health payload |
+| `pack_status` | Read the installed/out-of-date pack status |
+| `pack_cuisines` | Read the cuisine enable states |
+| `startup_verification` | Run the start-up integrity sweep |
+| `core_base_url` | Report the loopback address the client is bound to |
+| `core_engine_start` | Start the core engine when this client owns it |
+| `core_engine_stop` | Stop the core engine when this client owns it |
+
+No command accepts a URL, a path, a route or a shell fragment. The Rust client
+holds the route allow-list and refuses anything outside it, so the webview
+cannot steer a request at an arbitrary endpoint. No command returns a
+credential: the API key never crosses the IPC boundary.
+
+The crate has **no `tauri-plugin-shell` dependency at all** and the Tauri
+capabilities grant only `core:default`, so the webview has no permission to run
+a process. The core engine is spawned from Rust with `std::process::Command`,
+a fixed argument template and an explicitly cleared-and-repopulated environment
+(D035).
+
+#### Credentials
+
+The API key is resolved in Rust from `ATLAS_DESKTOP_API_KEY` first and from the
+OS-native credential store second, wrapped in a `SecretString` whose `Debug` and
+`Display` are opaque, attached to outgoing requests as `X-API-Key`, and then
+forgotten (D034). It is never returned to the webview and never logged.
+
+#### The launch sequence
+
+The front end drives one ordered sequence on launch, and each step reports
+independently so a failure in one does not hide the others:
+
+1. `coreEngineStart` — make sure the engine is reachable (starting it when the
+   desktop client owns it).
+2. `coreHealth` — read the health payload.
+3. `startupVerification` — run the start-up integrity sweep. This is what
+   turns the sweep on: the core engine deliberately does **not** verify packs on
+   import (D031), so the desktop client is the trigger (R14).
+4. `packStatus` — read the installed and out-of-date packs.
+5. `packCuisines` — read the cuisine enable states.
+
+#### Shared contracts
+
+`packages/api-contracts/` holds the committed `openapi.json`, the TypeScript
+types generated from it, and a hand-written surface with the error envelope and
+the route constants (D033). The desktop client imports its types from
+`@atlas/api-contracts`; the Android client generates its Kotlin types from the
+same JSON document. `npm run contracts:check` fails when the committed document
+no longer matches the server.
+
 ### Map Integration
 
 - **MapLibre**: Renderer for static maps and custom overlays
@@ -439,3 +535,33 @@ Every gate below fails the job. There is no `|| true` anywhere in the workflow.
 
 The React/Vitest job is deferred until a `package.json` exists in the desktop application
 (Phase 2); running it before then would fail on a missing manifest.
+
+#### Contract Drift Gate
+
+| Gate | Tool | Scope | Configuration |
+|------|------|-------|---------------|
+| Drift | `python packages/api-contracts/scripts/check_drift.py` | `packages/api-contracts/openapi.json` | imports the core engine against a throwaway database and compares the rendered document |
+
+The gate re-exports the core engine's OpenAPI document into a temporary file and
+compares it byte-for-byte with the committed one. A stale contract fails the
+job rather than surfacing as a client-side type error.
+
+#### Desktop Quality Gates
+
+The `desktop` job in `.github/workflows/ci.yml` runs on `windows-latest` and
+`macos-latest`. The front end is built before the Rust crate, because
+`tauri::generate_context!` embeds `desktop/dist` at build time.
+
+| Gate | Tool | Scope |
+|------|------|-------|
+| Lint | `eslint .` | `packages/api-contracts`, `desktop` |
+| Types | `tsc --noEmit` | `packages/api-contracts`, `desktop` (strict) |
+| Tests | `vitest run` | `desktop` |
+| Build | `tsc --noEmit && vite build` | `desktop` |
+| Format | `cargo fmt --check` | `desktop/src-tauri` |
+| Lint | `cargo clippy --all-targets -- -D warnings` | `desktop/src-tauri` |
+| Tests | `cargo test` | `desktop/src-tauri` |
+
+The Linux runner is **not** in the matrix yet: the Rust crate needs the
+WebKitGTK development packages, which the GitHub runner image does not install
+by default. The entry is added once the Linux toolchain is verified (I29).

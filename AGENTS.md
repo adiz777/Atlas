@@ -114,6 +114,22 @@ Treat this as the starting architecture, not permission to add complexity withou
 
 Use a modular monolith initially. Keep business logic independent of UI. Desktop and Android may have separate interfaces but should share APIs, data contracts, and content formats. Document material stack changes in `DECISIONS.md` with rationale and compatibility evidence.
 
+### Desktop Layout and Toolchain (T201)
+
+The desktop application lives in `desktop/` at the repository root — the React front end in `desktop/src/`, the Rust crate in `desktop/src-tauri/`, and the Tauri configuration in `desktop/src-tauri/tauri.conf.json` (D032). It is deliberately **not** inside the Python package: `atlas/` stays importable as a pure Python package.
+
+The shared client contract lives in `packages/api-contracts/`: the committed `openapi.json`, the TypeScript types generated from it, and a hand-written surface with the error envelope and the route constants (D033). The repository root is an npm workspace (`packages/*` and `desktop`); run the workspace scripts from the root.
+
+Toolchain required to build and verify the desktop client:
+
+- **Node.js >= 22.12** with npm. The root `package-lock.json` is committed; use `npm ci` for a reproducible install.
+- **Rust >= 1.88** (`rust-version` in `desktop/src-tauri/Cargo.toml`) with `rustfmt` and `clippy`. On Windows the toolchain lives in `%USERPROFILE%\.cargo\bin`, which is not always on `PATH` — prefix cargo commands with `$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"`.
+- **A Microsoft C toolchain (MSVC)** for the Windows linker, plus the Windows SDK. The `windows-latest` GitHub runner already has both.
+- **A WebView**: WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux. The Linux runner needs the WebKitGTK development packages installed before the Rust crate will compile.
+- **Python >= 3.12** — the core engine is still the service the desktop talks to, and the contract export script imports it.
+
+The Tauri CLI is a dev dependency of the `desktop` workspace (`npm --prefix desktop run tauri -- <command>`); there is no global `tauri` binary.
+
 ## Technology and Content Research
 
 Evaluate Project NOMAD and other reusable open-source projects before building equivalent capabilities from scratch. Check maintenance, platform compatibility, security, licence, dependencies, and integration cost. Reuse components only when their terms and technical fit are acceptable.
@@ -138,16 +154,19 @@ Do not perform unnecessary full-repository scans, rewrite entire files without n
 Use the existing repository structure where present. Add directories only when needed. Suggested locations:
 
 ```text
-src/                  Application source
-packages/             Shared packages, API schemas, content formats
-content/              Content-pack manifests and licence metadata
-docs/                 Project documentation
-tauri/                Tauri desktop configuration
-android/              Android application
-.agent-memory/        Shared agent continuity state
-CHECKPOINTS/          Progress checkpoints
-HANDOFFS/opencode/    OpenCode handoffs
-HANDOFFS/antigravity/ Antigravity handoffs
+atlas/                 Core engine (Python package)
+desktop/               Tauri 2 desktop client (D032)
+  src/                 React + TypeScript front end
+  src-tauri/           Rust crate, Tauri configuration, capabilities, icons
+packages/              Shared packages, API schemas, content formats
+  api-contracts/       Committed OpenAPI document + generated client types (D033)
+content/               Content-pack manifests and licence metadata
+docs/                  Project documentation
+android/               Android application
+.agent-memory/         Shared agent continuity state
+CHECKPOINTS/           Progress checkpoints
+HANDOFFS/opencode/     OpenCode handoffs
+HANDOFFS/antigravity/  Antigravity handoffs
 ```
 
 ## Code Quality

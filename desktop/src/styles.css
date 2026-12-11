@@ -1,0 +1,424 @@
+/*
+ * The ATLAS desktop stylesheet.
+ *
+ * The interface is a dense, dark operations view: the operator needs the
+ * engine's state, the integrity sweep result and the pack inventory at a
+ * glance. Colours are declared once as custom properties so that the
+ * semantic tones (ok, warn, bad) stay consistent across every panel.
+ */
+
+:root {
+  color-scheme: dark;
+
+  --atlas-bg: #0b1220;
+  --atlas-surface: #121b2e;
+  --atlas-surface-raised: #18233b;
+  --atlas-border: #24324d;
+  --atlas-text: #e6edf7;
+  --atlas-text-muted: #93a4bf;
+  --atlas-accent: #38bdf8;
+  --atlas-ok: #34d399;
+  --atlas-warn: #fbbf24;
+  --atlas-bad: #f87171;
+  --atlas-neutral: #64748b;
+
+  --atlas-radius: 10px;
+  --atlas-gap: 16px;
+
+  font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--atlas-bg);
+  color: var(--atlas-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+code {
+  font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.86em;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Shell                                                               */
+/* ------------------------------------------------------------------ */
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.shell__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--atlas-gap);
+  padding: var(--atlas-gap) clamp(16px, 4vw, 40px);
+  flex: 1;
+}
+
+.shell__footer {
+  padding: 12px clamp(16px, 4vw, 40px) 20px;
+  border-top: 1px solid var(--atlas-border);
+  color: var(--atlas-text-muted);
+  font-size: 0.82rem;
+}
+
+.shell__footer p {
+  margin: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Engine status bar                                                   */
+/* ------------------------------------------------------------------ */
+
+.engine-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+  padding: 18px clamp(16px, 4vw, 40px);
+  background: linear-gradient(180deg, #0f1a2d 0%, var(--atlas-bg) 100%);
+  border-bottom: 1px solid var(--atlas-border);
+}
+
+.engine-bar__identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.engine-bar__mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid var(--atlas-accent);
+  position: relative;
+  flex: none;
+}
+
+.engine-bar__mark::after {
+  content: "";
+  position: absolute;
+  inset: 7px 0;
+  border-top: 2px solid var(--atlas-accent);
+  border-bottom: 2px solid var(--atlas-accent);
+  border-radius: 50%;
+  opacity: 0.75;
+}
+
+.engine-bar__title {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: 0.16em;
+  font-weight: 650;
+}
+
+.engine-bar__subtitle {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--atlas-text-muted);
+}
+
+.engine-bar__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin: 0;
+}
+
+.engine-bar__fact dt {
+  margin: 0 0 2px;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--atlas-text-muted);
+}
+
+.engine-bar__fact dd {
+  margin: 0;
+}
+
+.engine-bar__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--atlas-bad);
+  font-size: 0.85rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* Panels                                                              */
+/* ------------------------------------------------------------------ */
+
+.panel {
+  background: var(--atlas-surface);
+  border: 1px solid var(--atlas-border);
+  border-radius: var(--atlas-radius);
+  padding: 18px 20px 20px;
+}
+
+.panel__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.panel__title {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: 0.01em;
+}
+
+.panel__subtitle {
+  margin: 4px 0 0;
+  color: var(--atlas-text-muted);
+  font-size: 0.83rem;
+  max-width: 68ch;
+}
+
+.panel__section-title {
+  margin: 20px 0 8px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--atlas-text-muted);
+}
+
+.panel__count {
+  font-size: 0.8rem;
+  color: var(--atlas-text-muted);
+}
+
+.panel__error {
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.1);
+  color: var(--atlas-bad);
+  font-size: 0.85rem;
+}
+
+.panel__empty {
+  margin: 8px 0 0;
+  color: var(--atlas-text-muted);
+  font-size: 0.86rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* Badges, buttons, summaries                                          */
+/* ------------------------------------------------------------------ */
+
+.badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  border: 1px solid currentColor;
+}
+
+.badge--ok {
+  color: var(--atlas-ok);
+  background: rgba(52, 211, 153, 0.12);
+}
+
+.badge--warn {
+  color: var(--atlas-warn);
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.badge--bad {
+  color: var(--atlas-bad);
+  background: rgba(248, 113, 113, 0.12);
+}
+
+.badge--neutral {
+  color: var(--atlas-neutral);
+  background: rgba(100, 116, 139, 0.14);
+}
+
+.button {
+  appearance: none;
+  border: 1px solid var(--atlas-border);
+  border-radius: 8px;
+  background: var(--atlas-surface-raised);
+  color: var(--atlas-text);
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--atlas-accent);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--atlas-accent);
+  outline-offset: 2px;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+
+.summary__item {
+  min-width: 104px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--atlas-border);
+  background: var(--atlas-surface-raised);
+}
+
+.summary__value {
+  display: block;
+  font-size: 1.3rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary__label {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--atlas-text-muted);
+}
+
+.summary__item--ok .summary__value {
+  color: var(--atlas-ok);
+}
+
+.summary__item--warn .summary__value {
+  color: var(--atlas-warn);
+}
+
+.summary__item--bad .summary__value {
+  color: var(--atlas-bad);
+}
+
+/* ------------------------------------------------------------------ */
+/* Tables                                                              */
+/* ------------------------------------------------------------------ */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--atlas-border);
+  vertical-align: top;
+}
+
+.table thead th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--atlas-text-muted);
+  font-weight: 600;
+}
+
+.table tbody tr:last-child th,
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.table__name {
+  display: block;
+  font-weight: 550;
+}
+
+.table__id {
+  color: var(--atlas-text-muted);
+}
+
+.table__offered {
+  color: var(--atlas-warn);
+}
+
+/* ------------------------------------------------------------------ */
+/* Cuisine chips                                                       */
+/* ------------------------------------------------------------------ */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--atlas-border);
+  background: var(--atlas-surface-raised);
+  font-size: 0.82rem;
+}
+
+.chip--on {
+  border-color: rgba(52, 211, 153, 0.5);
+}
+
+.chip--on .chip__name {
+  color: var(--atlas-ok);
+}
+
+.chip--off .chip__name {
+  color: var(--atlas-text-muted);
+}
+
+.chip__count {
+  font-variant-numeric: tabular-nums;
+  color: var(--atlas-text-muted);
+  font-size: 0.76rem;
+}
