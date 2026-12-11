@@ -23,12 +23,11 @@
 - [x] T003: Design modular content-pack and download-management system — COMPLETED
 
 ### Remaining Phase 0 Work
-- [ ] T004: Prepare full implementation roadmap — RESEARCH PENDING (starts after T001-T003)
-  - Phase 0-3 breakdown with milestones
-  - Resource estimation per phase
-  - Risk register with mitigations
-  - Dependencies map between phases
-  - Go/no-go criteria for phase transitions
+- [x] T004: Prepare full implementation roadmap — COMPLETED
+  - Roadmap document created (ROADMAP.md) with Phases 0–5, milestones, risk register, effort estimates, and go/no-go gates
+  - All Phase 0-3 milestones and acceptance criteria defined
+  - Phase 4–5 optional pathways documented
+  - Risks consolidated from all phases
 - [ ] T005: Establish persistent agent memory, checkpoints and handoff documentation — SETUP PENDING
   - .agent-memory/CURRENT_STATE.md
   - .agent-memory/NEXT_ACTION.md
@@ -43,9 +42,8 @@
   - PR comment with build status
 
 ### blockers / decisions needing review
-- None at this time. All Phase 0 tasks T001-T003 complete.
+- None at this time. All Phase 0 tasks T001-T004 complete.
 
-### Next Steps (Phase 0 T004-T006)
-1. **T004**: Prepare full implementation roadmap — map all phases with milestones, resources, risks, and go/no-go criteria
-2. **T005**: Establish persistent agent memory/checkpoints — create .agent-memory files, checkpoint system, handoff reports
-3. **T006**: Set up CI/CD baseline — GitHub Actions workflows for build, test, lint across all platforms
+### Next Steps (Phase 0 T005-T006)
+1. **T005**: Establish persistent agent memory/checkpoints — create .agent-memory files, checkpoint system, handoff reports
+2. **T006**: Set up CI/CD baseline — GitHub Actions workflows for build, test, lint across all platforms

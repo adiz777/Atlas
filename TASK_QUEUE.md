@@ -50,33 +50,39 @@ Phase 0 tasks are ordered by dependency - each task builds on the previous.
 
 ---
 
-### T004: Prepare Full Implementation Roadmap — RESEARCH PENDING
-- **Description**: Prepare the full implementation roadmap covering all phases
-- **Dependencies**: T001, T002, T003 (must be completed first)
+### T004: Prepare Full Implementation Roadmap — COMPLETE
+- **Description**: Prepare the full ATLAS implementation roadmap covering Phases 0–5
+- **Dependencies**: T001 (NOMAD research complete), T002 (licence audit complete), T003 (content-pack design complete)
 - **Acceptance Criteria**:
-  - Phase 0-3 breakdown with milestones
-  - Resource estimation per phase
-  - Risk register with mitigations
-  - Dependencies map between phases
-  - Go/no-go criteria for phase transitions
+  - Roadmap document created (ROADMAP.md) ✓ (see ROADMAP.md for full details)
+  - Objectives and deliverables for every phase ✓
+  - Module-by-module implementation sequence and dependencies ✓
+  - Desktop, Android and optional home-server development ✓
+  - Core platform, maps, knowledge library, education, religions, astronomy, cooking, botanical knowledge, practical skills, cybersecurity and AI ✓
+  - Content-pack infrastructure, selective downloads, licensing, offline updates and storage management ✓
+  - Technical resources, development effort estimates and external dependencies ✓
+  - Risk register with mitigations ✓
+  - Testing, security, accessibility, performance and release criteria ✓
+  - Milestones and measurable acceptance criteria ✓
+  - Go/no-go gates before moving between phases ✓
 - **Owner**: Lead Architect
-- **Status**: NOT_STARTED
-- **Tags**: roadmap, implementation-planning, milestones
+- **Status**: COMPLETED
+- **Tags**: roadmap, phases-0-5, milestones, acceptance-criteria
 
 ---
 
-### T005: Establish Persistent Agent Memory, Checkpoints and Handoff Documentation — SETUP PENDING
-- **Description**: Establish persistent agent memory, checkpoints and handoff documentation for OpenCode and Antigravity
-- **Dependencies**: T001 (some research may inform)
+### T005: Establish Persistent Agent Memory, Checkpoints and Handoff Documentation — IN_PROGRESS
+- **Description**: Create persistent agent memory files, checkpoint system, and handoff reports per AGENTS.md mandatory requirements
+- **Dependencies**: T001-T004 complete; ROADMAP.md as reference for next phases
 - **Acceptance Criteria**:
-  - PROJECT_STATUS.md updated with checkpoints
-  - Session handoff template documented
-  - Checkpoint save/load procedure defined
-  - Cross-session context preservation strategy
-  - AGENTS.md verified as authoritative
-- **Owner**: Lead Architect
-- **Status**: NOT_STARTED
-- **Tags**: agent-memory, checkpoints, handoff, persistency
+  - .agent-memory/CURRENT_STATE.md — authoritative current project state ✓ (in progress)
+  - .agent-memory/NEXT_ACTION.md — exact next task, files to inspect, commands, expected outcome ✓ (in progress)
+  - .agent-memory/KNOWN_ISSUES.md — known bugs, risks, blockers, and workarounds ✓ (in progress)
+  - CHECKPOINTS/ — dated or sequenced progress checkpoints ✓ (in progress)
+  - HANDOFFS/opencode/ and HANDOFFS/antigravity/ — session and agent handoff reports ✓ (in progress)
+- **Owner**: Lead Architect / Current Agent
+- **Status**: IN_PROGRESS
+- **Tags**: agent-memory, checkpoints, handoff, continuity
 
 ---
 
@@ -90,7 +96,7 @@ Phase 0 tasks are ordered by dependency - each task builds on the previous.
   - Artifact publishing on release
   - PR comment with build status
 - **Owner**: Lead Architect / DevOps
-- **Status**: NOT_STARTED
+- **Status**: SETUP_PENDING (awaiting T005 checkpoint infrastructure)
 - **Tags**: ci-cd, github-actions, automation
 
 ---
