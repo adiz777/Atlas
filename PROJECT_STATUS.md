@@ -28,13 +28,14 @@
   - All Phase 0-3 milestones and acceptance criteria defined
   - Phase 4–5 optional pathways documented
   - Risks consolidated from all phases
-- [ ] T005: Establish persistent agent memory, checkpoints and handoff documentation — SETUP PENDING
-  - .agent-memory/CURRENT_STATE.md
-  - .agent-memory/NEXT_ACTION.md
-  - .agent-memory/KNOWN_ISSUES.md
-  - CHECKPOINTS/ dated checkpoints
-  - HANDOFFS/opencode/ and HANDOFFS/antigravity/
-- [ ] T006: Set up CI/CD baseline with GitHub Actions — SETUP PENDING
+- [x] T005: Establish persistent agent memory, checkpoints and handoff documentation — COMPLETED
+  - .agent-memory/CURRENT_STATE.md ✅ created
+  - .agent-memory/NEXT_ACTION.md ✅ created
+  - .agent-memory/KNOWN_ISSUES.md ✅ created
+  - CHECKPOINTS/ ✅ initial checkpoint (checkpoint-001-2026-12-11.md)
+  - HANDOFFS/opencode/ ✅ handoff template (handoff-template.md)
+  - HANDOFFS/antigravity/ ✅ handoff template (handoff-template.md)
+- [ ] T006: Set up CI/CD baseline with GitHub Actions — IN_PROGRESS
   - CI workflow: Ubuntu + Windows + macOS build matrix
   - Test pipeline: pytest, Vitest execution
   - Linting: black, isort, eslint integration

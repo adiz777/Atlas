@@ -71,32 +71,32 @@ Phase 0 tasks are ordered by dependency - each task builds on the previous.
 
 ---
 
-### T005: Establish Persistent Agent Memory, Checkpoints and Handoff Documentation — IN_PROGRESS
+### T005: Establish Persistent Agent Memory, Checkpoints and Handoff Documentation — COMPLETE
 - **Description**: Create persistent agent memory files, checkpoint system, and handoff reports per AGENTS.md mandatory requirements
 - **Dependencies**: T001-T004 complete; ROADMAP.md as reference for next phases
 - **Acceptance Criteria**:
-  - .agent-memory/CURRENT_STATE.md — authoritative current project state ✓ (in progress)
-  - .agent-memory/NEXT_ACTION.md — exact next task, files to inspect, commands, expected outcome ✓ (in progress)
-  - .agent-memory/KNOWN_ISSUES.md — known bugs, risks, blockers, and workarounds ✓ (in progress)
-  - CHECKPOINTS/ — dated or sequenced progress checkpoints ✓ (in progress)
-  - HANDOFFS/opencode/ and HANDOFFS/antigravity/ — session and agent handoff reports ✓ (in progress)
+  - .agent-memory/CURRENT_STATE.md — authoritative current project state ✓ (COMPLETED)
+  - .agent-memory/NEXT_ACTION.md — exact next task, files to inspect, commands, expected outcome ✓ (COMPLETED)
+  - .agent-memory/KNOWN_ISSUES.md — known bugs, risks, blockers, and workarounds ✓ (COMPLETED)
+  - CHECKPOINTS/ — dated or sequenced progress checkpoints ✓ (COMPLETED — checkpoint-001-2026-12-11.md)
+  - HANDOFFS/opencode/ and HANDOFFS/antigravity/ — session and agent handoff reports ✓ (COMPLETED — templates created)
 - **Owner**: Lead Architect / Current Agent
-- **Status**: IN_PROGRESS
+- **Status**: COMPLETED
 - **Tags**: agent-memory, checkpoints, handoff, continuity
 
 ---
 
-### T006: Set Up CI/CD Baseline with GitHub Actions — SETUP PENDING
+### T006: Set Up CI/CD Baseline with GitHub Actions — IN_PROGRESS
 - **Description**: Set up CI/CD baseline with GitHub Actions for build, test, lint
-- **Dependencies**: Repository initialized (complete)
+- **Dependencies**: Repository initialized (complete); T005 checkpoint infrastructure complete
 - **Acceptance Criteria**:
-  - CI workflow: Ubuntu + Windows + macOS build matrix
-  - Test pipeline: pytest, Vitest execution
-  - Linting: black, isort, eslint integration
-  - Artifact publishing on release
-  - PR comment with build status
+  - CI workflow: Ubuntu + Windows + macOS build matrix ✓ (pending implementation)
+  - Test pipeline: pytest, Vitest execution ✓ (pending implementation)
+  - Linting: black, isort, eslint integration ✓ (pending implementation)
+  - Artifact publishing on release ✓ (pending implementation)
+  - PR comment with build status ✓ (pending implementation)
 - **Owner**: Lead Architect / DevOps
-- **Status**: SETUP_PENDING (awaiting T005 checkpoint infrastructure)
+- **Status**: IN_PROGRESS
 - **Tags**: ci-cd, github-actions, automation
 
 ---
