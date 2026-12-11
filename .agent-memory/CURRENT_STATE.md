@@ -29,10 +29,8 @@
 ## Git State
 - **Branch**: master
 - **Remote**: origin (https://github.com/adiz777/Atlas.git)
-- **Last commit**: `4c116d9` — "docs: record T106 commit and verified push state"
-  (the T107 feature commit follows; see `CHECKPOINTS/checkpoint-T107-2026-12-11.md`)
-- **Up to date**: the T107 work is committed and pushed in the same session as
-  this document — see the checkpoint and handoff for the verified commit SHA
+- **Last commit**: `8dcaada` — "feat(T107): content pack manifest and download orchestration"
+- **Up to date**: yes — `8dcaada` is pushed to `origin/master` and the remote SHA is verified
 - **Working tree**: clean at the time of writing
 
 ## What Exists Now (Phase 1 code)
