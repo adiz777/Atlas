@@ -25,6 +25,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from sqlmodel import Session, col, select
 
 from atlas.core.db.models import Content
+from atlas.core.services.pagination import Page
 
 #: Default number of records returned by a paginated query.
 DEFAULT_PAGE_SIZE = 20
@@ -92,20 +93,6 @@ class EmptySearchQueryError(ContentServiceError):
 
     status_code = 422
     code = "ERR_EMPTY_SEARCH"
-
-
-@dataclass(frozen=True)
-class Page[T]:
-    """A single page of results.
-
-    The field names match the pagination contract in
-    :mod:`atlas.core.api.versioning` exactly.
-    """
-
-    page: int
-    per_page: int
-    total: int
-    items: list[T]
 
 
 @dataclass(frozen=True)

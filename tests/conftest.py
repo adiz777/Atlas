@@ -33,6 +33,7 @@ from atlas.core.db import base as db_base  # noqa: E402
 from atlas.core.db.models import (  # noqa: E402
     ApiKey,
     Content,
+    ContentPack,
     RevokedToken,
     RoleAssignment,
     User,
@@ -51,8 +52,11 @@ def _purge_database(session: Session) -> None:
 
     Deleting through the ORM keeps the FTS5 ``content_fts`` index in sync
     because the ``content_ad`` trigger fires on row deletion.
+
+    ``ContentPack`` is purged before ``User`` because the pack row holds a
+    foreign key to the user that confirmed its download.
     """
-    for model in (RevokedToken, ApiKey, RoleAssignment, User, Content):
+    for model in (RevokedToken, ApiKey, RoleAssignment, ContentPack, User, Content):
         session.exec(delete(model))
     session.commit()
 

@@ -37,6 +37,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request as StarletteRequest
 
 from atlas.core.services.content import ContentServiceError
+from atlas.core.services.content_packs import ContentPackServiceError
 
 #: URL prefixes covered by the versioned API contract.
 VERSIONED_API_PREFIXES: tuple[str, ...] = ("/api/v1", "/api/v2")
@@ -188,6 +189,25 @@ async def content_service_error_handler(
     )
 
 
+async def content_pack_service_error_handler(
+    request: StarletteRequest, exc: Exception
+) -> FastAPIResponse:
+    """Translate a content-pack domain error into the contract error envelope."""
+    if not isinstance(exc, ContentPackServiceError):
+        raise exc
+
+    if not is_versioned_api_path(request.url.path):
+        return JSONResponse(
+            status_code=500,
+            content=error_envelope("ERR_INTERNAL", "Internal server error"),
+        )
+
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=error_envelope(exc.code, str(exc)),
+    )
+
+
 def install_error_handlers(app: FastAPI) -> None:
     """Install the ATLAS error handlers on ``app``.
 
@@ -201,6 +221,9 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, api_http_exception_handler)
     app.add_exception_handler(RequestValidationError, api_validation_exception_handler)
     app.add_exception_handler(ContentServiceError, content_service_error_handler)
+    app.add_exception_handler(
+        ContentPackServiceError, content_pack_service_error_handler
+    )
 
 
 __all__ = [
@@ -210,6 +233,7 @@ __all__ = [
     "ErrorEnvelope",
     "api_http_exception_handler",
     "api_validation_exception_handler",
+    "content_pack_service_error_handler",
     "content_service_error_handler",
     "error_envelope",
     "install_error_handlers",

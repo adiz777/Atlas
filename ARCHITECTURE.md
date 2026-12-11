@@ -243,31 +243,40 @@ When integrity verification fails at any point (download, installation, or runti
 
 ### Per-Cuisine Content Pack Organization
 
-Content packs are organized by cuisine type to support user selection:
+Content packs are organized by pack identifier, with the cuisine grouping kept as
+metadata. The normative Download Workflow and Rollback Procedure above both
+address the pack as `content/packs/[id]/`, and that is the layout the engine
+implements (D024):
 
 ```
 content/
+  licenses/
+    atlas.italian.v1.json   # Per-pack licence + attribution metadata
   packs/
-    italian/
+    atlas.italian.v1/
       manifest.json       # Pack metadata (id, version, description, license, etc.)
       data/               # Downloaded content files
       hash.txt            # Expected SHA-256 hash (for quick comparison)
-    mexican/
+      pack.zip            # The verified archive, kept for local re-verification
+    atlas.mexican.v1/
       manifest.json
       data/
       hash.txt
-    japanese/
-      manifest.json
-      data/
-      hash.txt
+      pack.zip
     ...
 ```
 
-- Each cuisine directory contains the pack manifest and its data
-- Users can enable/disable entire cuisine categories
-- Packs with no cuisine association are placed in a top-level `misc/` directory
+- Each pack directory contains the pack manifest and its data
+- Users can enable/disable entire cuisine categories — the cuisine is a field of
+  the manifest (`cuisines`) and an indexed column of the `content_packs` table,
+  so the grouping is a query rather than a directory name
+- A pack may declare more than one cuisine, so it cannot be filed under a single
+  cuisine directory
 - Dependencies between packs of different cuisines are tracked in the manifest
 - Update system checks all enabled cuisine packs for updates and prompts user confirmation
+- The licence metadata of every installed pack is written to
+  `content/licenses/<pack_id>.json` (one JSON file per pack) so the attribution
+  ATLAS owes to a content author survives independently of the database
 
 ### Content Pack Update Workflow
 
@@ -287,6 +296,47 @@ Before integrating any content pack:
 4. If license is GPL/copyleft: evaluate if copyleft terms are compatible with ATLAS's modular monolith model (DECISIONS.md D004)
 5. If license has redistribution restrictions: verify offline redistribution permissions per audit (T002)
 6. Only after all checks pass: integrate the pack into the application
+
+The engine enforces steps 1-3 automatically when a manifest is registered: the
+licence identifier is resolved against the curated SPDX set (D025), the
+identifier is canonicalised, the pack is classified as `allowed`,
+`review_copyleft` or `review_noncommercial`, and the attribution requirement is
+recorded. An unknown identifier is rejected outright rather than offered for
+review.
+
+### Content-Pack Surface as Implemented (T107)
+
+The core engine exposes the pack lifecycle over the versioned API. One shared
+router implementation serves both versions, so v1 and v2 can only differ by
+additions (D023):
+
+| Endpoint | Method | Role | Purpose |
+|----------|--------|------|---------|
+| `/content-packs` | GET | authenticated | List packs — paginated, filterable by state and cuisine, with `?fields=` selection |
+| `/content-packs/{pack_id}` | GET | authenticated | Read one pack, including its licence, attribution and sizes |
+| `/content-packs` | POST | admin | Register or refresh a manifest — validation and licence assessment happen here |
+| `/content-packs/{pack_id}/confirm` | POST | authenticated | The user confirmation gate — records the confirming user |
+| `/content-packs/{pack_id}/defer` | POST | authenticated | Postpone the decision and withdraw the confirmation |
+| `/content-packs/{pack_id}/pause` | POST | authenticated | Suspend an in-flight download request |
+| `/content-packs/{pack_id}/resume` | POST | authenticated | Re-arm a paused download request |
+| `/content-packs/{pack_id}/retry` | POST | authenticated | Re-arm a failed or corrupted request |
+| `/content-packs/{pack_id}/cancel` | POST | authenticated | Cancel the request and withdraw the confirmation |
+| `/content-packs/{pack_id}/install` | POST | authenticated | Download, verify and atomically install the confirmed pack |
+| `/content-packs/{pack_id}/verify` | POST | authenticated | Re-verify an installed pack against its manifest hash |
+| `/content-packs/{pack_id}` | DELETE | authenticated | Remove the installed pack from disk and mark it removed |
+| `/content-packs/{pack_id}/attribution` | PUT | admin | Record the attribution text for the pack |
+| `/content-packs/license-policy` | GET | authenticated | **v2 only** — the curated SPDX catalogue and its assessment |
+
+The installation path is transport-agnostic and local by default (D026): the
+core engine ships only a local-mirror transport, and with no source configured
+every download is refused with `ERR_PACK_SOURCE_UNAVAILABLE`.
+
+The install is atomic. The payload is downloaded into a staging directory,
+verified against the manifest hash, extracted into a second staging directory
+and only then swapped into `content/packs/[id]/` — with the previous
+installation moved aside first and restored if anything fails. A failed or
+corrupted download therefore never leaves a half-installed pack behind and
+never disturbs a pack that is already installed.
 
 ### Map Integration
 

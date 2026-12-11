@@ -206,22 +206,38 @@ Phase 1 tasks are ordered by dependency — each task builds on the previous.
 - **Status**: COMPLETE
 - **Tags**: services, content, crud, fts5, api-v1, api-v2
 
-### T107: Content-Pack Manifest and Download Orchestration with Integrity Verification — PLANNED
+### T107: Content-Pack Manifest and Download Orchestration with Integrity Verification — COMPLETE
 - **Description**: Deliver the content-pack lifecycle in the core engine: the pack manifest model, a user-gated download orchestrator, SHA-256 integrity verification and an atomic install-with-rollback. Completes ROADMAP Phase 1 milestone M4 by turning the content CRUD surface into the pack surface that Phase 2 (desktop) and Phase 3 (Android) consume.
 - **Dependencies**: T106 complete (content service, FTS5 index, error envelope and auth policy are in place)
+- **Acceptance Criteria**: 
+  - Pack manifest model validated against the format in `ARCHITECTURE.md` (id, name, version, description, cuisines, license, `sizeEstimate`, `hash`, `endpoints`), with licence identifiers checked against the SPDX list ✓
+  - Download orchestration is transport-agnostic and testable against a local source — no network fetch of real packs is performed by the test suite or by default at runtime ✓ (`PackSource` protocol; only a local-mirror transport ships; no source configured means every download is refused — D026)
+  - Explicit user confirmation gate before any download: confirm, defer, pause/resume, retry, cancel and remove are representable states, and no download begins without a confirmed request ✓ (one state machine in the service layer; illegal transitions rejected)
+  - SHA-256 verification of the downloaded archive against the manifest `hash`, with a tampered payload proven to fail verification by test ✓
+  - Installation is atomic: a failed or corrupted pack is never half-installed, and rollback removes the partial state and restores the previous pack ✓ (staging → verify → extract → swap; the previous installation is restored on any failure)
+  - Downloaded and installed size are reported (`sizeEstimate` before, `sizeActual` after) so the UI can show the real cost ✓
+  - Offline-first: a missing network source leaves already-installed packs fully usable ✓ (the local re-verification path works with no source configured)
+  - Storage and license metadata recorded per pack, with attribution surfaced for display ✓ (per-pack columns plus the on-disk `content/licenses/<pack_id>.json` file required by `ARCHITECTURE.md`)
+  - Full suite, lint, type and security gates green; no large binary assets committed ✓ (251 tests, 90.71% coverage)
+- **Owner**: Lead Architect / Backend Engineer
+- **Status**: COMPLETE
+- **Tags**: content-packs, download, integrity, sha256, rollback, offline-first, spdx, atomic-install
+
+### T108: Content-Pack Update Detection and Startup Integrity Verification — PLANNED
+- **Description**: Close the remaining Phase 1 gaps in the content-pack lifecycle: the update workflow (`ARCHITECTURE.md` "Content Pack Update Workflow" steps 1-2) and the startup re-verification rule ("On every app start-up, each installed pack's hash is re-verified"). T107 delivered the download, verification and installation machinery; T108 delivers the automatic discovery of *newer* versions and the periodic sweep that keeps installed packs trustworthy.
+- **Dependencies**: T107 complete (orchestrator, state machine, manifest validation and the atomic install are in place)
 - **Acceptance Criteria**:
-  - Pack manifest model validated against the format in `ARCHITECTURE.md` (id, name, version, description, cuisines, license, `sizeEstimate`, `hash`, `endpoints`), with licence identifiers checked against the SPDX list
-  - Download orchestration is transport-agnostic and testable against a local source — no network fetch of real packs is performed by the test suite or by default at runtime
-  - Explicit user confirmation gate before any download: confirm, defer, pause/resume, retry, cancel and remove are representable states, and no download begins without a confirmed request
-  - SHA-256 verification of the downloaded archive against the manifest `hash`, with a tampered payload proven to fail verification by test
-  - Installation is atomic: a failed or corrupted pack is never half-installed, and rollback removes the partial state and restores the previous pack
-  - Downloaded and installed size are reported (`sizeEstimate` before, `sizeActual` after) so the UI can show the real cost
-  - Offline-first: a missing network source leaves already-installed packs fully usable
-  - Storage and license metadata recorded per pack, with attribution surfaced for display
-  - Full suite, lint, type and security gates green; no large binary assets committed
+  - Version comparison against the installed version, so an offered manifest newer than `installed_version` is reported as an update candidate rather than silently overwriting the installed record
+  - A dependency-aware update plan: the packs a candidate depends on are listed and ordered, and a dependency that is not installed is surfaced rather than downloaded implicitly
+  - Startup verification of every installed pack, executed through the existing rollback path so a corrupted pack is removed and the failure logged with pack ID, expected hash, actual hash and timestamp
+  - Startup verification is idempotent and offline — it never reaches out to a network source
+  - The update candidate is offered through the same confirmation gate as a first-time download: no update begins without a confirmed request
+  - Per-cuisine enable/disable persisted and honoured by the listing endpoint
+  - A read-only "what is out of date / what is installed" surface for the desktop and Android clients
+  - Full suite, lint, type and security gates green
 - **Owner**: Lead Architect / Backend Engineer
 - **Status**: PLANNED
-- **Tags**: content-packs, download, integrity, sha256, rollback, offline-first
+- **Tags**: content-packs, updates, startup, integrity, dependencies, offline-first
 
 ---
 

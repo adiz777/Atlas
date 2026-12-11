@@ -11,6 +11,15 @@ No active known issues. All T001-T006 tasks completed successfully.
 |----|-------|--------|-----------------|
 | I04 | Revoked-token rows are never pruned | Open (low severity) | `revoked_tokens.expires_at` is populated, so a periodic prune job can delete expired rows. Not yet scheduled. |
 | I05 | `get_api_key` writes `last_used_at` on every request | Open (low severity) | Correct but chatty on SQLite. Consider throttling the write to once per minute if API-key traffic becomes high. |
+| I20 | The core engine has no network transport for content packs, so a pack can only be downloaded from a local mirror | Open (by design) | `ATLAS_CONTENT_PACK_SOURCE` points at a mirror directory; with it unset every download is refused with `ERR_PACK_SOURCE_UNAVAILABLE` rather than reaching the network (D026). A network transport belongs in the desktop app or a home-server deployment, not in the core engine. Until one exists, updating a pack requires the operator to stage the archive in the mirror. |
+| I21 | The `ARCHITECTURE.md` and `ROADMAP.md` pack layouts disagreed with each other (`content/packs/<cuisine>/` vs `content/packs/[id]/`) | Resolved | T107 implemented `content/packs/<pack_id>/` — the layout the normative Download Workflow and Rollback Procedure sections specify — and corrected both documents (D024). The per-cuisine grouping is now a query over the indexed `cuisines` column, not a directory name. |
+
+### Resolved in T107
+| ID | Issue | Status | Resolution |
+|----|-------|--------|------------|
+| I22 | The manifest format allows a pack to declare several cuisines, but the per-cuisine directory layout could not represent that, and two packs from one cuisine would collide | Resolved | T107 installed packs under `content/packs/<pack_id>/` and kept the cuisine as metadata (D024). The layout is now derivable from the pack row alone, so rollback never has to guess a directory. |
+| I23 | The licence identifiers in `ROADMAP.md` (`CC_BY_4.0`) and `ARCHITECTURE.md` (`CC-BY-4.0`) disagreed, and the deprecated `GPL-2.0` spelling was in circulation | Resolved | T107 normalises the identifier (underscores folded to hyphens, case-insensitive) and canonicalises deprecated identifiers to their `-only` form. The accepted set is curated and published through `GET /api/v2/content-packs/license-policy` (D025). |
+| I24 | The `content_packs` table had no migration, so a migrated database did not match the application schema | Resolved | T107 added the additive migration `c4a8f2e1b7d3` with a working downgrade, and added a single-head assertion to `tests/test_migrations.py` so a branched history fails the suite instead of being discovered in production. |
 
 ### Resolved in T106
 | ID | Issue | Status | Resolution |

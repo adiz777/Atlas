@@ -104,7 +104,7 @@ A comprehensive phased roadmap for the ATLAS offline-first platform, covering ar
 - **M1**: Core FastAPI app runs with `uvicorn atlas.core.app:app --reload` ✓
 - **M2**: API OpenAPI spec generated and valid ✓
 - **M3**: SQLite schema created and FTS5 functional ✓
-- **M4**: Basic content-pack CRUD API endpoints operational ⏳ (in progress — T106 done, T107 remaining)
+- **M4**: Basic content-pack CRUD API endpoints operational ✓ (T106 + T107)
 - **Go/no-go**: All M1-M4 pass; proceed to Phase 2
 
 ### Phase 1 Task Status
@@ -116,7 +116,7 @@ A comprehensive phased roadmap for the ATLAS offline-first platform, covering ar
 | T104 | Authentication and Authorization Model | ✅ COMPLETE |
 | T105 | Production-Grade JWT Authentication and Repository Hardening | ✅ COMPLETE |
 | T106 | Content Service Layer and Content CRUD API | ✅ COMPLETE |
-| T107 | Content-Pack Manifest and Download Orchestration with Integrity Verification | ⏳ PLANNED |
+| T107 | Content-Pack Manifest and Download Orchestration with Integrity Verification | ✅ COMPLETE |
 
 ### Exit Criteria
 - Core API operational with versioned endpoints
@@ -601,24 +601,24 @@ A comprehensive phased roadmap for the ATLAS offline-first platform, covering ar
 6. Only after all checks pass: integrate pack
 
 ### Per-Cuisine Organization
+Content packs are stored under their pack identifier; the cuisine grouping is
+metadata, not a directory name (DECISIONS.md D024). A pack may declare more
+than one cuisine, so it cannot be filed under a single cuisine directory.
 ```
 content/
+  licenses/
+    atlas.italian.v1.json   # Per-pack licence + attribution metadata
   packs/
-    italian/
+    atlas.italian.v1/
       manifest.json
       data/
       hash.txt
-    mexican/
+      pack.zip
+    atlas.mexican.v1/
       manifest.json
       data/
       hash.txt
-    japanese/
-      manifest.json
-      data/
-      hash.txt
-    misc/
-      manifest.json
-      data/
+      pack.zip
 ```
 
 ### Rollback Procedure on Verification Failure
@@ -650,3 +650,4 @@ content/
 | 2026-12-11 | 0.1.0 | Initial roadmap; Phases 0–5 outlined; all Phase 0 tasks T001-T003 complete |
 | 2026-12-11 | 0.1.1 | Added risk register, go/no-go gates, effort estimates |
 | 2026-12-11 | 0.1.2 | Updated with licence verification protocol, rollback procedure, per-cuisine organization |
+| 2026-12-11 | 0.2.0 | T107 complete — content-pack manifest validation, user-gated download orchestration, SHA-256 verification and atomic install with rollback; M4 passes |

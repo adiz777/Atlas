@@ -12,12 +12,21 @@ import sys
 from pathlib import Path
 
 import pytest
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect, text
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
+#: The revision the schema is expected to be at after ``upgrade head``.
+#:
+#: Keep this in step with ``migrations/versions/`` — the migration chain is
+#: linear, so every additive revision becomes the new head.
+EXPECTED_HEAD_REVISION = "c4a8f2e1b7d3"
+
 EXPECTED_TABLES = {
     "content",
+    "content_packs",
     "users",
     "role_assignments",
     "api_keys",
@@ -91,6 +100,10 @@ def test_migrated_schema_has_required_indexes(migrated_database: Path) -> None:
         api_key_indexes = {
             tuple(index["column_names"]) for index in inspector.get_indexes("api_keys")
         }
+        pack_indexes = {
+            tuple(index["column_names"])
+            for index in inspector.get_indexes("content_packs")
+        }
     finally:
         engine.dispose()
 
@@ -98,6 +111,8 @@ def test_migrated_schema_has_required_indexes(migrated_database: Path) -> None:
     assert ("email",) in user_indexes
     assert ("prefix",) in api_key_indexes
     assert ("key_hash",) in api_key_indexes
+    assert ("pack_id",) in pack_indexes
+    assert ("state",) in pack_indexes
 
 
 def test_downgrade_removes_everything(tmp_path: Path) -> None:
@@ -143,7 +158,17 @@ def test_current_revision_is_head(migrated_database: Path) -> None:
         engine.dispose()
 
     assert revision is not None
-    assert revision[0] == "47f279b1d2cb"
+    assert revision[0] == EXPECTED_HEAD_REVISION
+
+
+def test_migration_chain_has_a_single_head() -> None:
+    """The chain is linear — a branched history would leave databases behind."""
+    config = Config(str(REPO_ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(REPO_ROOT / "migrations"))
+    script = ScriptDirectory.from_config(config)
+
+    heads = script.get_heads()
+    assert heads == [EXPECTED_HEAD_REVISION], heads
 
 
 def test_fresh_database_has_no_application_rows(migrated_database: Path) -> None:

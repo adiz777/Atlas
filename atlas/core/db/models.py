@@ -7,6 +7,8 @@ This module defines the persistence layer entities:
 * :class:`RoleAssignment` — per-user role grants.
 * :class:`ApiKey` — hashed, revocable service-to-service credentials.
 * :class:`RevokedToken` — JWT identifiers invalidated on logout.
+* :class:`ContentPack` — content-pack manifests, lifecycle state and the
+  metadata needed to verify and roll back an installed pack.
 
 Passwords are stored exclusively as bcrypt hashes. The plaintext password is
 never persisted, logged, or returned by any API response.
@@ -351,3 +353,146 @@ class RevokedToken(SQLModel, table=True):
 
     def __repr__(self) -> str:
         return f"<RevokedToken(jti='{self.jti}', user_id={self.user_id})>"
+
+
+class ContentPack(SQLModel, table=True):
+    """A content pack offered to, or installed on, the ATLAS engine.
+
+    Maps to the ``content_packs`` table. The row carries the validated
+    manifest metadata, the lifecycle state of the pack, the expected and
+    observed SHA-256 digests, the size reported before and after the
+    download, and the licence and attribution metadata that must be
+    surfaced to the user.
+
+    The ``cuisines``, ``endpoints`` and ``dependencies`` columns hold
+    compact JSON arrays so that the manifest round-trips without a
+    separate join table; the service layer is the only writer and always
+    stores them through :func:`json.dumps` / :func:`json.loads`.
+    """
+
+    __tablename__ = "content_packs"
+
+    id: int | None = Field(default=None, primary_key=True)
+
+    pack_id: str = Field(
+        max_length=128,
+        unique=True,
+        index=True,
+        description="Stable content-pack identifier (atlas.<cuisine>.<label>)",
+    )
+    name: str = Field(
+        max_length=200,
+        index=True,
+        description="Human-readable pack name",
+    )
+    version: str = Field(
+        max_length=64,
+        description="SemVer version of the offered pack",
+    )
+    description: str = Field(
+        description="Human-readable pack description",
+    )
+    cuisines: str = Field(
+        default="[]",
+        description="JSON array of the cuisines the pack covers",
+    )
+    license: str = Field(
+        max_length=64,
+        index=True,
+        description="Canonical SPDX licence identifier",
+    )
+    license_category: str = Field(
+        max_length=32,
+        default="allowed",
+        description=(
+            "Licence assessment: allowed, review_copyleft or review_noncommercial"
+        ),
+    )
+    attribution_required: bool = Field(
+        default=False,
+        description="Whether the pack licence requires attribution to be shown",
+    )
+    attribution: str | None = Field(
+        default=None,
+        description="Attribution text that must be displayed for this pack",
+    )
+
+    size_estimate: int = Field(
+        default=0,
+        description="Download size estimate in bytes, taken from the manifest",
+    )
+    size_actual: int | None = Field(
+        default=None,
+        description="Installed size in bytes, measured after installation",
+    )
+    download_size: int | None = Field(
+        default=None,
+        description="Number of bytes actually downloaded",
+    )
+
+    expected_hash: str = Field(
+        max_length=80,
+        description="Expected SHA-256 digest from the manifest (sha256:<hex>)",
+    )
+    actual_hash: str | None = Field(
+        default=None,
+        max_length=64,
+        description="SHA-256 digest observed during the last verification",
+    )
+
+    state: str = Field(
+        default="discovered",
+        index=True,
+        description="Lifecycle state of the pack",
+    )
+    source_url: str | None = Field(
+        default=None,
+        description="Optional download URL declared by the manifest",
+    )
+    install_path: str | None = Field(
+        default=None,
+        description="Filesystem path of the installed pack directory",
+    )
+    installed_version: str | None = Field(
+        default=None,
+        max_length=64,
+        description="Version of the pack that is currently installed",
+    )
+    endpoints: str = Field(
+        default="[]",
+        description="JSON array of the API endpoints the pack declares",
+    )
+    dependencies: str = Field(
+        default="[]",
+        description="JSON array of the pack identifiers this pack depends on",
+    )
+    release_date: str = Field(
+        default="",
+        max_length=32,
+        description="ISO 8601 release date declared by the manifest",
+    )
+
+    confirmed_by: int | None = Field(
+        default=None,
+        foreign_key="users.id",
+        index=True,
+        description="User who confirmed the current download request",
+    )
+    confirmed_at: datetime | None = Field(
+        default=None,
+        description="Timestamp of the current confirmation",
+    )
+    installed_at: datetime | None = Field(
+        default=None,
+        description="Timestamp of the last successful installation",
+    )
+    last_error: str | None = Field(
+        default=None,
+        description="Description of the most recent failure, if any",
+    )
+
+    created_at: datetime | None = Field(default_factory=utcnow)
+    updated_at: datetime | None = Field(default_factory=utcnow)
+
+    def __repr__(self) -> str:
+        return f"<ContentPack(pack_id='{self.pack_id}', state='{self.state}')>"

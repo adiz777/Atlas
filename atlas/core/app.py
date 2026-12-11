@@ -7,8 +7,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from atlas.core.api.errors import install_error_handlers
 from atlas.core.api.v1.content import router as v1_content_router
+from atlas.core.api.v1.content_packs import router as v1_content_packs_router
 from atlas.core.api.v1.health import router as v1_health_router
 from atlas.core.api.v2.content import router as v2_content_router
+from atlas.core.api.v2.content_packs import router as v2_content_packs_router
 from atlas.core.api.v2.health import router as v2_health_router
 from atlas.core.config import get_settings
 from atlas.core.db.base import create_db_and_tables
@@ -45,8 +47,10 @@ def create_app() -> FastAPI:
     # single shared implementation, so v1 and v2 can only differ by additions.
     app.include_router(v1_health_router, prefix="/api/v1")
     app.include_router(v1_content_router, prefix="/api/v1")
+    app.include_router(v1_content_packs_router, prefix="/api/v1")
     app.include_router(v2_health_router, prefix="/api/v2")
     app.include_router(v2_content_router, prefix="/api/v2")
+    app.include_router(v2_content_packs_router, prefix="/api/v2")
     app.include_router(auth_router, prefix="/auth")
 
     # Versioned endpoints answer failures with the ATLAS error envelope.

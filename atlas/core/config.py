@@ -96,6 +96,8 @@ class Settings:
     cors_origins: tuple[str, ...]
     enable_fts5: bool
     log_level: str
+    content_root: str
+    content_pack_source: str | None
 
     @property
     def is_production(self) -> bool:
@@ -160,6 +162,17 @@ def get_settings() -> Settings:
             f"got {access_token_expire_minutes}"
         )
 
+    content_root = os.getenv("ATLAS_CONTENT_ROOT", "content").strip()
+    if not content_root:
+        raise RuntimeError("ATLAS_CONTENT_ROOT must not be empty")
+
+    # The pack source is opt-in: while it is unset the engine refuses every
+    # download rather than reaching out to an unknown location. Only the
+    # local mirror transport ships with the engine, so enabling it never
+    # pulls anything from the network.
+    raw_pack_source = os.getenv("ATLAS_CONTENT_PACK_SOURCE", "").strip()
+    content_pack_source = raw_pack_source or None
+
     return Settings(
         environment=environment,
         database_url=os.getenv("ATLAS_DATABASE_URL", "sqlite:///atlas.db"),
@@ -179,6 +192,8 @@ def get_settings() -> Settings:
         cors_origins=_read_csv("ATLAS_CORS_ORIGINS"),
         enable_fts5=_read_bool("ATLAS_ENABLE_FTS5", True),
         log_level=os.getenv("ATLAS_LOG_LEVEL", "INFO").strip().upper(),
+        content_root=content_root,
+        content_pack_source=content_pack_source,
     )
 
 

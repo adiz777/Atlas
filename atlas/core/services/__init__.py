@@ -35,6 +35,16 @@ from atlas.core.services.content import (
     to_utc,
     update_content,
 )
+from atlas.core.services.content_packs import (
+    ContentPackOrchestrator,
+    ContentPackServiceError,
+    PackManifest,
+    PackState,
+    assess_licence,
+    confirm_pack,
+    register_pack,
+    validate_manifest,
+)
 
 __all__ = [
     "DEFAULT_PAGE_SIZE",
@@ -42,6 +52,8 @@ __all__ = [
     "SORTABLE_FIELDS",
     "SORT_ORDERS",
     "ContentNotFoundError",
+    "ContentPackOrchestrator",
+    "ContentPackServiceError",
     "ContentServiceError",
     "ContentStats",
     "EmptySearchQueryError",
@@ -49,7 +61,11 @@ __all__ = [
     "InvalidFilterError",
     "InvalidPageError",
     "InvalidSortError",
+    "PackManifest",
+    "PackState",
     "Page",
+    "assess_licence",
+    "confirm_pack",
     "content_stats",
     "create_content",
     "delete_content",
@@ -57,8 +73,10 @@ __all__ = [
     "list_content",
     "normalize_tags",
     "parse_tags",
+    "register_pack",
     "search_content",
     "serialize_tags",
     "to_utc",
     "update_content",
+    "validate_manifest",
 ]

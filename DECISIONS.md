@@ -267,3 +267,52 @@ Each entry includes the decision, alternatives considered, and the rationale.
 - **Consequence**: The service is directly testable without a `TestClient`, which is how `tests/test_content.py` covers the business rules
 - **Date**: 2026-12-11
 - **Author**: Lead Architect
+
+### D024: Content Packs Are Installed Under `content/packs/[id]/`, With Cuisine Kept as Metadata
+- **Decision**: An installed pack lives in `content/packs/<pack_id>/` (for example `content/packs/atlas.italian.v1/`), holding `manifest.json`, `data/`, `hash.txt` and the verified `pack.zip`. The cuisine grouping is recorded in the `cuisines` manifest field and the `content_packs` table, not in the directory name.
+- **Alternatives**: Install under `content/packs/<cuisine>/` as sketched in the "Per-Cuisine Content Pack Organization" section of `ARCHITECTURE.md`, install under `content/packs/<cuisine>/<pack_id>/`, keep both layouts in parallel
+- **Rationale**:
+  - `ARCHITECTURE.md` and `ROADMAP.md` both specify `content/packs/[id]/` in the normative *Download Workflow* and *Rollback Procedure* sections; the per-cuisine directory tree is a sketch in a descriptive section and directly contradicts them
+  - The manifest format allows a pack to declare several cuisines (`"cuisines": ["italian", "mexican"]`). A pack with two cuisines has no single cuisine directory, so the per-cuisine layout cannot represent the format it is meant to store
+  - Two packs from the same cuisine would collide in a cuisine-named directory, since the pack id carries a version label (`atlas.italian.v1`) and the cuisine alone is not unique
+  - The rollback procedure has to name one directory to delete. With `[id]` the deletion target is derivable from the pack row alone, so the rollback never has to guess
+  - Cuisine selection is a *query* concern ("show me the Mexican packs"), and the `content_packs` table already indexes and filters on it
+- **Consequence**: The per-cuisine tree in `ARCHITECTURE.md` and `ROADMAP.md` is corrected to describe the `[id]` layout, and the enable/disable-by-cuisine behaviour moves to the data layer where it can be expressed without a filesystem constraint
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D025: Licence Validation Uses a Curated SPDX Identifier Set
+- **Decision**: `atlas/core/services/content_packs.py` validates licence identifiers against a curated set of the SPDX identifiers ATLAS actually supports (CC BY, CC BY-SA, CC0, ODbL, MIT, Apache, and the copyleft/non-commercial variants), rather than against the full SPDX licence list.
+- **Alternatives**: Add the `license-expression` or `spdx-tools` package and validate against the complete SPDX list, vendor the full SPDX list, accept any syntactically plausible identifier and flag it for human review
+- **Rationale**:
+  - The full SPDX list is roughly 600 identifiers and a heavyweight dependency for a check that ATLAS performs against a handful of content sources audited in T002
+  - An identifier that is not in the curated set is *rejected*, not silently accepted, so the failure mode is a refused pack rather than an unreviewed licence
+  - The set is published by the API (`GET /api/v2/content-packs/license-policy`), so the client can show the user exactly which licences are acceptable and what each one demands
+  - The deprecated `GPL-2.0` / `GPL-3.0` / `AGPL-3.0` spellings are accepted and canonicalised to the `-only` form, and the underscore spelling used by `ROADMAP.md` (`CC_BY_4.0`) is accepted alongside the hyphen spelling used by `ARCHITECTURE.md` (`CC-BY-4.0`) — the two documents disagreed, and the parser follows the identifier rather than the document
+- **Consequence**: Adding a licence means adding it to the curated set; it is a one-line change with a licence-category consequence that must be decided, not a bulk import
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D026: The Core Engine Ships a Local-Only, Opt-In Pack Transport
+- **Decision**: The content-pack orchestrator has no transport until `ATLAS_CONTENT_PACK_SOURCE` is set, and the only transport shipped with the engine is `LocalPackSource`, which reads from a local directory. A network transport is not part of the core engine.
+- **Alternatives**: Ship an HTTP transport that fetches the manifest `url` by default, make the local transport the only option with no configuration at all, build the network transport but leave it disabled by default
+- **Rationale**:
+  - The approval boundary forbids downloading large datasets and unapproved assets without explicit approval, and a default-on HTTP transport would fetch third-party content the moment a pack was confirmed
+  - `ARCHITECTURE.md` describes the manifest `url` as being for *initial pack registration*, not for automatic download; the download source is the registered content-pack registry, which is a deployment decision rather than a core-engine decision
+  - The orchestrator depends on the `PackSource` protocol, not on a concrete transport, so a network transport can be added later — in the desktop app, in a home-server deployment — without touching the download, verification or installation logic
+  - With no source configured, a download is refused with `ERR_PACK_SOURCE_UNAVAILABLE` rather than failing obscurely, so an operator can tell the difference between "not configured" and "not found"
+- **Consequence**: The test suite exercises the full download path against a local fixture mirror and never reaches the network; a pack cannot be downloaded by accident
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D027: The Pack State Models the Current Request, Not the Physical Presence
+- **Decision**: The `content_packs.state` column describes the lifecycle of the current *request* for a pack. Whether content is physically present on disk is recorded separately by `install_path` and `installed_version`. An installed pack may hold the `installed` state while a newer version is on offer, and confirming that update moves it to `confirmed` — so the update re-enters the same confirmation gate as a first-time download.
+- **Alternatives**: Make `state` a strict "what is on disk" enum, add a second `requested_version` column and keep `state` purely physical, model the request and the installation as two separate tables
+- **Rationale**:
+  - One enum that tries to describe both "what the user asked for" and "what is on disk" needs contradictory values such as `installed-and-pending-update`; the state machine then has to special-case them
+  - `installed_version` already answers the physical question, and it is the field the update comparison needs
+  - The rollback procedure is only correct if it can restore the previous installation. That requires the previous *installation facts* to be captured separately from the request state, which is exactly how the rollback snapshot is built
+  - A second table would add a join to every read for no benefit at this size — the offered manifest and the installed manifest are the same row with two version columns
+- **Consequence**: `state` is not a cache of "is this pack installed"; clients must read `install_path` or `installed_version` for that. The distinction is documented on the column and in the service docstrings
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
