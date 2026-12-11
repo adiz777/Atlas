@@ -1,26 +1,44 @@
-"""Database configuration - SQLModel, SQLite with FTS5, and Alembic integration."""
+"""Database configuration — SQLModel, SQLite with FTS5, and Alembic integration.
+
+The engine is created from :func:`atlas.core.config.get_settings` so that the
+database location is configurable via ``ATLAS_DATABASE_URL`` without editing
+source. FTS5 setup is applied only for SQLite backends; other backends are
+expected to provide their own full-text indexing.
+"""
+
+from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
-from sqlmodel import SQLModel, create_engine, Session
-from typing import Generator
+from collections.abc import Generator
 
-from atlas.core.db.models import Content  # noqa: F401 - registers Content model metadata
+from sqlalchemy import Engine
+from sqlmodel import Session, SQLModel, create_engine
+
+from atlas.core.config import get_settings
+from atlas.core.db import models as _models  # noqa: F401 - registers model metadata
 
 # Re-export SQLModel.metadata for Alembic target_metadata
 metadata = SQLModel.metadata
 
-# Database path (configurable via environment variable)
-DATABASE_URL = os.getenv(
-    "ATLAS_DATABASE_URL",
-    "sqlite:///atlas.db",
-)
 
-engine = create_engine(
-    DATABASE_URL,
-    echo=False,
-    future=True,
-)
+def _build_engine(database_url: str) -> Engine:
+    """Create a SQLAlchemy engine appropriate for the configured backend."""
+    connect_args: dict[str, object] = {}
+    if database_url.startswith("sqlite"):
+        # SQLite connections are not safe to share across threads by default.
+        connect_args["check_same_thread"] = False
+
+    return create_engine(
+        database_url, echo=False, future=True, connect_args=connect_args
+    )
+
+
+settings = get_settings()
+
+# Database path (configurable via environment variable)
+DATABASE_URL = settings.database_url
+
+engine = _build_engine(DATABASE_URL)
 
 
 def get_session() -> Generator[Session, None, None]:
@@ -38,15 +56,22 @@ def create_db_and_tables() -> None:
     SQLModel.metadata.create_all(engine)
 
     # Set up FTS5 virtual table and trigger for Content.full_text_search
-    _setup_fts5()
+    _setup_fts5(engine)
 
 
-def _setup_fts5() -> None:
-    """Create FTS5 virtual table and AFTER INSERT/DELETE/UPDATE trigger for Content."""
-    if not os.path.exists("atlas.db"):
+def _setup_fts5(target_engine: Engine | None = None) -> None:
+    """Create the FTS5 virtual table and sync triggers for Content.
+
+    The setup is idempotent: if the virtual table already exists, the
+    function returns without modifying the schema. Only SQLite supports the
+    FTS5 extension used here, so other backends are skipped.
+    """
+    active_engine = target_engine or engine
+
+    if active_engine.dialect.name != "sqlite":
         return
 
-    with engine.connect() as conn:
+    with active_engine.connect() as conn:
         # Check if FTS5 is already set up
         result = conn.exec_driver_sql(
             "SELECT name FROM sqlite_master WHERE type='table' AND name='content_fts'"
@@ -101,3 +126,16 @@ def _setup_fts5() -> None:
             SELECT id, title, body FROM content;
             """
         )
+
+
+def reset_engine() -> None:
+    """Rebuild the engine from the current environment settings.
+
+    Used by tests that point ``ATLAS_DATABASE_URL`` at a temporary database.
+    """
+    global engine, DATABASE_URL, settings
+
+    settings = get_settings()
+    DATABASE_URL = settings.database_url
+    engine = _build_engine(DATABASE_URL)
+    os.environ.setdefault("ATLAS_DATABASE_URL", DATABASE_URL)

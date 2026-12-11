@@ -1,0 +1,20 @@
+# ATLAS Core Engine — runtime dependencies
+#
+# Pin exact versions for reproducible builds; update deliberately with
+# dependency review (licence, security, platform support) per AGENTS.md.
+
+# --- Web framework ---
+fastapi==0.162.0
+uvicorn[standard]==0.54.0
+pydantic==2.14.1
+
+# --- Data / ORM ---
+sqlmodel==0.0.50
+SQLAlchemy==2.1.6
+
+# --- Migrations ---
+alembic==1.20.1
+
+# --- Authentication / security ---
+PyJWT==2.15.1
+bcrypt==5.0.0

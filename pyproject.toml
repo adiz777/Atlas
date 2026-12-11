@@ -1,0 +1,145 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "atlas-core"
+version = "0.1.0"
+description = "ATLAS offline-first platform — core engine (FastAPI)"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+
+dependencies = [
+    "fastapi==0.162.0",
+    "uvicorn[standard]==0.54.0",
+    "pydantic==2.14.1",
+    "sqlmodel==0.0.50",
+    "SQLAlchemy==2.1.6",
+    "alembic==1.20.1",
+    "PyJWT==2.15.1",
+    "bcrypt==5.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "pytest-json-report==1.5.0",
+    "pytest-asyncio==1.4.1",
+    "httpx==0.28.1",
+    "ruff==0.17.3",
+    "mypy==1.18.2",
+    "bandit==1.9.4",
+]
+
+[tool.setuptools.packages.find]
+include = ["atlas*"]
+
+# --- Ruff (linter + formatter) ---
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+exclude = [
+    ".git",
+    ".venv",
+    "__pycache__",
+    "migrations/versions",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "N",    # pep8-naming
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "A",    # flake8-builtins
+    "C4",   # flake8-comprehensions
+    "SIM",  # flake8-simplify
+    "S",    # flake8-bandit
+    "RUF",  # ruff-specific
+]
+ignore = [
+    "E501",    # line length handled by formatter
+    "B008",    # FastAPI Depends() in defaults is idiomatic
+    "N803",    # allow uppercase argument names for consistency with schemas
+    "S101",    # assert allowed in tests
+    "RUF012",  # SQLModel mutable class attrs need ClassVar annotations
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B011", "N802"]
+"migrations/*" = ["E501", "N806", "N802"]
+
+[tool.ruff.lint.flake8-bandit]
+# B101: assert_used — allowed in test suite
+# S101: assert_used — allowed in test suite
+check-typed-exception = false
+
+# --- Mypy ---
+[tool.mypy]
+python_version = "3.12"
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_return_any = true
+no_implicit_optional = true
+strict_equality = true
+check_untyped_defs = true
+disallow_untyped_defs = true
+plugins = ["pydantic.mypy"]
+exclude = ["migrations/", "\\.venv/"]
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disallow_untyped_defs = false
+check_untyped_defs = false
+
+# --- Bandit (security scanning) ---
+[tool.bandit]
+exclude_dirs = ["tests", "migrations"]
+# B105/B106 fire on OpenAPI documentation examples and on the OAuth2 token
+# type literal. Ruff's equivalent rules (S105/S106) remain enabled and are
+# suppressed per-line where needed, so skipping the noisier Bandit variants
+# keeps real signal without scattering markers through the schema module.
+skips = ["B105", "B106"]
+
+# --- Pytest ---
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = [
+    "--strict-markers",
+    "--strict-config",
+    "-ra",
+]
+pythonpath = ["."]
+filterwarnings = [
+    "error::DeprecationWarning:atlas.*",
+]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+source = ["atlas"]
+branch = true
+omit = [
+    "*/__pycache__/*",
+    "*/migrations/*",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+fail_under = 70
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "@overload",
+]

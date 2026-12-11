@@ -7,8 +7,7 @@ from fastapi import APIRouter, Depends, status
 from sqlmodel import Session, select
 
 from atlas.core.db.base import get_session
-from atlas.core.db.models import Content  # noqa: F401 – used in type hints below
-
+from atlas.core.db.models import Content
 
 router = APIRouter(tags=["api v1"])
 
@@ -23,5 +22,5 @@ async def v1_health_check(session: Session = Depends(get_session)) -> dict[str, 
     """Return basic health status for the v1 API."""
     # Verify database is operational by querying Content table
     statement = select(Content).limit(1)
-    result = session.exec(statement).first()
+    session.exec(statement).first()
     return {"status": "ok", "service": "atlas-core", "database": "connected"}

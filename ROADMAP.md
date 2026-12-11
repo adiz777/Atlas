@@ -104,13 +104,25 @@ A comprehensive phased roadmap for the ATLAS offline-first platform, covering ar
 - **M1**: Core FastAPI app runs with `uvicorn atlas.core.app:app --reload` ✓
 - **M2**: API OpenAPI spec generated and valid ✓
 - **M3**: SQLite schema created and FTS5 functional ✓
-- **M4**: Basic content-pack CRUD API endpoints operational ✓
+- **M4**: Basic content-pack CRUD API endpoints operational ⏳ (in progress — T106/T107)
 - **Go/no-go**: All M1-M4 pass; proceed to Phase 2
+
+### Phase 1 Task Status
+| Task | Title | Status |
+|------|-------|--------|
+| T101 | Python FastAPI Core Engine Scaffold | ✅ COMPLETE |
+| T102 | SQLite with FTS5 Database Schema | ✅ COMPLETE |
+| T103 | API Versioning and Contract Design | ✅ COMPLETE |
+| T104 | Authentication and Authorization Model | ✅ COMPLETE |
+| T105 | Production-Grade JWT Authentication and Repository Hardening | ✅ COMPLETE |
+| T106 | Content Service Layer and Content CRUD API | ⏳ PLANNED |
 
 ### Exit Criteria
 - Core API operational with versioned endpoints
 - Database layer functional with migration tooling
 - Test suite passing on CI
+- Authentication and authorization live and verified against the database
+  (not a placeholder identity) — added after T105
 
 ---
 

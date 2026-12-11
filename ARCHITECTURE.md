@@ -63,6 +63,49 @@ atlas/
 - **API Authentication**: Bearer tokens; no secrets in URL bars or client code
 - **Content Licences**: Verified before integration; license metadata stored with each pack
 
+#### Authentication Architecture (T104/T105)
+
+```
+POST /auth/login
+  └─ verify bcrypt hash against `users` row
+     └─ mint JWT (HS256): sub, username, roles, exp, iat, jti, ver
+        └─ client sends `Authorization: Bearer <token>`
+
+Protected route
+  └─ get_current_user
+     ├─ verify signature (HS256 only) + exp + sub
+     ├─ reject if jti is in `revoked_tokens`       (logout)
+     ├─ reject if claim `ver` != users.token_version (password changed)
+     ├─ re-read the user row                       (deactivation applies now)
+     └─ resolve roles from `role_assignments`      (RBAC applies now)
+        └─ with_scopes("admin") → check_scopes → 403 when missing
+```
+
+| Concern | Mechanism | Reference |
+|---------|-----------|-----------|
+| Signing key | `ATLAS_SECRET_KEY`; production refuses to start below 32 chars | D013 |
+| Password storage | `bcrypt(SHA-256(password))` — no 72-byte truncation | D014 |
+| Login enumeration | Identical 401 body for unknown user and wrong password; bcrypt is still evaluated on the unknown-user path to equalise timing | — |
+| Logout | `jti` written to `revoked_tokens`; rejected before natural expiry | D016 |
+| Password change | `users.token_version` increments; tokens carry `ver` | D016 |
+| API keys | `atlas_<prefix>_<secret>`; SHA-256 hash + non-secret prefix stored; plaintext shown once; `hmac.compare_digest` | D015 |
+| Role changes | Roles read from the database per request, never trusted from the token | D017 |
+| Algorithm confusion | `ATLAS_JWT_ALGORITHM` must be `HS256`; configuration rejects anything else | D013 |
+| Secrets in logs | Passwords, tokens and key material are never logged or returned by any response schema | — |
+
+#### Data Model (authentication)
+
+| Table | Purpose | Key constraints |
+|-------|---------|-----------------|
+| `users` | Accounts, bcrypt hashes, `is_active`, `token_version` | unique `username`, unique `email` |
+| `role_assignments` | Per-user role grants | unique (`user_id`, `role`) |
+| `api_keys` | Hashed service credentials | indexed `prefix`, indexed `key_hash` |
+| `revoked_tokens` | Logged-out JWT identifiers | unique `jti`, carries `expires_at` for pruning |
+
+Authentication routes live under `/auth` and are mounted outside the `/api/{version}`
+prefix: they are the credential-issuing surface, not versioned business API. Business
+endpoints under `/api/v1` and `/api/v2` consume the tokens these routes issue.
+
 ### Module Boundaries & Interfaces
 
 Each module exports a ** typed interface** following the ATLAS package specification:
@@ -231,6 +274,7 @@ Before integrating any content pack:
 - **Integration Tests**: API contract testing
 - **E2E Tests**: Playwright for web, Espresso for Android
 - **Property-Based Testing**: Hypothesis for Python, fast-check for TS
+- **Python Baseline**: 3.12+ (mypy `python_version = "3.12"`, Ruff `target-version = "py312"`)
 
 ### CI/CD Pipeline
 
@@ -238,3 +282,19 @@ Before integrating any content pack:
 - **Build Matrix**: Desktop (Windows/macOS/Linux) + Android
 - **Artifact Publishing**: npm packages, Python wheels, Tauri binaries
 - **Release Draft**: Automatic GitHub release creation on version tags
+
+#### Python Quality Gates (`.github/workflows/ci.yml`)
+
+Every gate below fails the job. There is no `|| true` anywhere in the workflow.
+
+| Gate | Tool | Scope | Configuration |
+|------|------|-------|---------------|
+| Format | `ruff format --check .` | repository | `pyproject.toml` |
+| Lint | `ruff check .` | repository | `pyproject.toml` (E, F, I, B, UP, SIM, S, RUF) |
+| Types | `mypy atlas tests` | source + tests | `pyproject.toml` (strict, `python_version = "3.12"`) |
+| Security | `bandit -c pyproject.toml -r atlas` | source | `pyproject.toml` (skips B105/B106 — OpenAPI examples and the OAuth2 `token_type` literal) |
+| Tests | `pytest --cov=atlas` | source | `pyproject.toml` (coverage threshold 70%) |
+| Migrations | `alembic upgrade head` → `downgrade base` → `upgrade head` | migrations | `migrations/env.py` |
+
+The React/Vitest job is deferred until a `package.json` exists in the desktop application
+(Phase 2); running it before then would fail on a missing manifest.

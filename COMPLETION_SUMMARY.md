@@ -1,5 +1,14 @@
 # Project ATLAS - Phase 0 Completion Summary
 
+> **Historical snapshot — Phase 0 only.**
+> This document records the close of Phase 0 and is retained for provenance. It is **not**
+> the authoritative project status. For current state see `PROJECT_STATUS.md` (phase and
+> task progress), `TASK_QUEUE.md` (task queue and next task), and
+> `.agent-memory/CURRENT_STATE.md` / `.agent-memory/NEXT_ACTION.md` (agent continuity).
+> As of 2026-12-11 the project is in **Phase 1 (Core Engine)**, with T101–T105 complete
+> and **T106** next. The "Next Task: T101" section below was accurate at the close of
+> Phase 0 and is superseded.
+
 ## Executive Summary
 All Phase 0 tasks T001-T006 are **COMPLETE**. The Project ATLAS foundation is fully established with governance, architecture, licence compliance, content-pack infrastructure, and CI/CD baseline all configured and synchronized with GitHub.
 

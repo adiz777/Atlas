@@ -140,3 +140,81 @@ Each entry includes the decision, alternatives considered, and the rationale.
   - User trust: Transparent licence information displayed
 - **Date**: 2026-12-11
 - **Author**: Lead Architect
+
+### D013: Environment-Sourced JWT Signing Key with Fail-Safe Production Startup
+- **Decision**: The HS256 signing key comes from `ATLAS_SECRET_KEY`. Outside production a built-in development key is used with a `RuntimeWarning`; in production the process refuses to start unless an explicit key of at least 32 characters is supplied.
+- **Alternatives**: Hard-coded key in source, key file on disk, asymmetric JWT (RS256/EdDSA), no signing key at all
+- **Rationale**:
+  - Security: a repository-visible signing key would let anyone mint valid tokens
+  - Fail-safe: an unsigned or well-known-key deployment is a worse failure than a refused startup
+  - Configuration layer is the single place that validates the algorithm, so algorithm confusion (`alg: none`, RS256→HS256 key confusion) is impossible
+  - HS256 chosen over RS256 for the desktop/Android topology, where there is no separate verification key distribution problem; revisiting this when a remote home-server tier is added
+- **Consequence**: `get_settings()` resolves lazily rather than at import time, so a changed environment is picked up without a module reload
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D014: bcrypt over SHA-256 Pre-Hash to Avoid Password Truncation
+- **Decision**: Passwords are hashed with `bcrypt(SHA-256(password))`, where the 32-byte digest is base64-encoded to a 44-byte ASCII string before bcrypt is applied.
+- **Alternatives**: Plain `bcrypt(password)`, Argon2id, scrypt, PBKDF2, passlib `CryptContext`
+- **Rationale**:
+  - bcrypt silently truncates input beyond 72 bytes, which would make two long passphrases sharing a 72-byte prefix interchangeable
+  - Pre-hashing with SHA-256 fixes the truncation without weakening the slow KDF
+  - `bcrypt` was chosen over Argon2id to avoid an additional native dependency; the KDF choice is recorded here so it can be revisited if a native build dependency becomes acceptable
+  - passlib was dropped: it was installed but redundant, and passlib 1.7.4 does not support the current bcrypt releases cleanly
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D015: Database-Backed API Keys with a Non-Secret Lookup Prefix
+- **Decision**: API keys are stored as a SHA-256 hash plus a short, random, non-secret prefix. The plaintext key (`atlas_<prefix>_<secret>`) is returned exactly once at creation and is never recoverable afterwards.
+- **Alternatives**: Storing plaintext keys, storing reversible ciphertext, opaque UUIDs with no lookup index, external secret managers
+- **Rationale**:
+  - A database dump does not yield usable credentials
+  - The prefix narrows the candidate set before verification; verification itself uses `hmac.compare_digest` and every candidate is checked so the work performed does not depend on where a match sits
+  - No mandatory external service — consistent with the offline-first, no-paid-API constraint
+  - The prefix length is bounded by configuration (4-32 characters) so the index can neither collapse nor become needlessly distinctive
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D016: Token Revocation by JTI plus Account Token Version
+- **Decision**: Two mechanisms invalidate an access token. Logout records the token's `jti` in a `revoked_tokens` table. A password change increments `users.token_version`, and every token carries the version it was minted under as a `ver` claim.
+- **Alternatives**: Short-lived tokens only, a server-side session table, a denylist keyed by token hash, token introspection on every request
+- **Rationale**:
+  - Logout must take effect immediately, not when the token happens to expire
+  - A password change must invalidate every outstanding token; the `jti` denylist alone would not do this without enumerating all live tokens
+  - The `jti` denylist rows carry the token expiry so stale rows can be pruned without a full scan
+  - Both checks are local SQLite lookups, so no network round-trip is added to request handling
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D017: Role Resolution Against the Database, Not Token Claims
+- **Decision**: Authorization reads role assignments from the database on every request. Roles embedded in the token are informational only.
+- **Alternatives**: Trust the token's role claim, cache roles in the token, maintain a separate permission service
+- **Rationale**:
+  - A role change or deactivation must take effect immediately, not at the next token expiry
+  - Keeps the revocation surface small: there is only one source of truth for privileges
+  - The token still carries the role list so that clients can render UI without a second round-trip
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D018: Ruff, mypy and bandit as the Python Quality Gates
+- **Decision**: Ruff is the single formatter and linter, mypy is the type checker, bandit is the security scanner. The earlier plan of black + isort was replaced.
+- **Alternatives**: black + isort + flake8 + pylint, no type checking, security review by inspection only
+- **Rationale**:
+  - Ruff covers formatting, import order and linting in one fast tool, so the pipeline stays simple and fast enough to run on every push
+  - mypy catches contract drift that tests miss, especially at the FastAPI dependency boundary
+  - bandit gives a repeatable security gate rather than relying on review discipline
+  - Every gate runs in CI on push and pull request, and a failing gate fails the job
+- **Consequence**: Python baseline raised to 3.12+ because the numpy stubs in the pytest import graph require 3.12 syntax
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D019: Explicit Table Names and a Real Alembic Baseline Migration
+- **Decision**: Every SQLModel table declares an explicit `__tablename__`, and the Alembic history starts from a single hand-reviewed baseline migration that creates every table, index, unique constraint, the FTS5 virtual table and its sync triggers — with a working downgrade.
+- **Alternatives**: Rely on SQLModel's generated singular table names, generate migrations with `alembic revision --autogenerate`, keep an empty baseline migration
+- **Rationale**:
+  - SQLModel's default names are singular (`user`, `content`); foreign keys declared as `users.id` would not resolve
+  - The previous baseline migration was a no-op, so a database created from migrations did not match the schema the application expected
+  - A hand-reviewed baseline is reviewable and deterministic; autogenerate output is easy to approve without reading
+  - The downgrade is exercised in CI, so a broken rollback is caught before it is needed
+- **Date**: 2026-12-11
+- **Author**: Lead Architect

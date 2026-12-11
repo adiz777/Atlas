@@ -103,6 +103,20 @@ Phase 0 tasks are ordered by dependency - each task builds on the previous.
 
 ## Phase 1: Core Engine (Active)
 
+### Priority Order
+Phase 1 tasks are ordered by dependency — each task builds on the previous.
+
+| Task | Title | Status |
+|------|-------|--------|
+| T101 | Python FastAPI Core Engine Scaffold | COMPLETE |
+| T102 | SQLite with FTS5 Database Schema | COMPLETE |
+| T103 | API Versioning and Contract Design | COMPLETE |
+| T104 | Authentication and Authorization Model | COMPLETE |
+| T105 | Production-Grade JWT Authentication and Repository Hardening | COMPLETE |
+| T106 | Content Service Layer and Content CRUD API | PLANNED |
+
+---
+
 ### T101: Python FastAPI Core Engine Scaffold — COMPLETE
 - **Description**: Create the atlas/core/ package and agreed directory structure. Implement a maintainable FastAPI application factory. Add versioned API routers. Implement /health and a database readiness check. Configure SQLModel/Pydantic v2 and SQLite. Enable and verify SQLite FTS5. Set up Alembic migrations. Separate API, database, models and service layers. Add configuration through environment variables with safe defaults. Keep services local-only by default. Add tests for API health, database creation, FTS5 and migrations. Update dependency files and developer documentation.
 - **Dependencies**: All Phase 0 tasks complete (T001-T006); ROADMAP.md as reference; CI/CD baseline operational (.github/workflows/ci.yml)
@@ -143,15 +157,54 @@ Phase 0 tasks are ordered by dependency - each task builds on the previous.
 - **Status**: COMPLETE
 - **Tags**: api, versioning, contracts, design
 
-### T104: Authentication and Authorization Model — PLANNED
-- **Description**: Implement auth system for the ATLAS core engine
+### T104: Authentication and Authorization Model — COMPLETE
+- **Description**: Implement the auth system for the ATLAS core engine
 - **Dependencies**: T103 complete
 - **Acceptance Criteria**: 
-  - Auth model designed (strategies, flows, providers)
-  - Authorization model defined (roles, permissions, RBAC)
+  - Auth model designed (strategies, flows, providers) ✓ (Bearer JWT + API key; session strategy deferred to Phase 2 desktop client)
+  - Authorization model defined (roles, permissions, RBAC) ✓ (roles: admin, editor, viewer, authenticated; enforced via `with_scopes` factory)
+  - Authentication strategies defined (Bearer token, API key) ✓
+  - API key management implemented ✓ (DB-backed: create/list/revoke/whoami)
+  - Token validation middleware for FastAPI ✓ (FastAPI security dependencies + `HTTPBearer`/`APIKeyHeader`)
+  - Integration with FastAPI dependencies ✓
+- **Owner**: Lead Architect / Backend Engineer
+- **Status**: COMPLETE
+- **Tags**: auth, authorization, security, rbac
+
+### T105: Production-Grade JWT Authentication and Repository Hardening — COMPLETE
+- **Description**: Replace the T104 auth skeleton with a real, verifiable implementation and repair the repository infrastructure that prevented any of it from being verified. Covers the 12 audit defects found in the T104 review (hardcoded "system" user, no-op logout, non-database API keys, broken token decode, malformed modules, no-op Alembic migration, CI never running, undeclared dependencies).
+- **Dependencies**: T104 complete
+- **Acceptance Criteria**:
+  - JWT access tokens issued with PyJWT HS256; `exp`, `iat`, `sub`, `jti` and `ver` claims ✓
+  - Signing key supplied via `ATLAS_SECRET_KEY`; production refuses to start without a ≥32-character key ✓
+  - Passwords hashed with bcrypt (SHA-256 pre-hash → base64 → bcrypt) to avoid 72-byte silent truncation ✓
+  - Login verifies against the database; unknown user and wrong password return an indistinguishable 401 ✓
+  - Logout writes a `RevokedToken` row; revoked tokens are rejected before natural expiry ✓
+  - Password change bumps the account token version and invalidates every outstanding token ✓
+  - API keys stored as SHA-256 hash + non-secret prefix; plaintext shown once; constant-time comparison ✓
+  - Role checks resolve against the database, not token claims, so role changes apply immediately ✓
+  - Database-backed users, roles, API keys and revocations with a real Alembic migration ✓
+  - Failing CI removed (`|| true`); workflow filename fixed; ruff/mypy/bandit/pytest/coverage gates live ✓
+  - Dependencies declared and pinned in `requirements.txt` / `requirements-dev.txt` ✓
+  - Full test suite covering unauthorized and invalid requests passes ✓
+- **Owner**: Lead Architect / Backend Engineer
+- **Status**: COMPLETE
+- **Tags**: auth, jwt, bcrypt, security, api-keys, ci-cd, dependencies, quality-gates
+
+### T106: Content Service Layer and Content CRUD API — PLANNED
+- **Description**: Extract the service layer from the API layer and deliver the first non-health CRUD surface: content records backed by the SQLite FTS5 index. Covers ROADMAP Phase 1 milestone M4 ("Basic content-pack CRUD API endpoints operational").
+- **Dependencies**: T105 complete (auth dependencies now available for protected routes)
+- **Acceptance Criteria**:
+  - `atlas/core/services/content.py` owns content persistence and FTS5 search, keeping business logic out of the API layer
+  - Versioned CRUD endpoints under `/api/v1/content` (list, get, create, update, delete) and `/api/v2/content`
+  - Pagination, filtering and sorting follow the contract standards in `atlas/core/api/versioning.py`
+  - Write operations require authentication; reads follow the documented policy
+  - FTS5 search endpoint backed by the `content_fts` virtual table and its sync triggers
+  - Alembic migration covers any schema change; migration history stays clean
+  - Service and API tests added; full suite, lint, type and security gates green
 - **Owner**: Lead Architect / Backend Engineer
 - **Status**: PLANNED
-- **Tags**: auth, authorization, security
+- **Tags**: services, content, crud, fts5, api-v1, api-v2
 
 ---
 
@@ -189,4 +242,19 @@ Phase 0 tasks are ordered by dependency - each task builds on the previous.
 - **COMPLETE**: Task finished and verified
 
 ---
-*Task queue is authoritative. Phase 0 complete - Phase 1 T101-T102 complete.*
+
+## Notes
+
+- **T006 acceptance criteria were restated in T105.** The original T006 workflow file
+  (`.github/workflows ci.yml`, with a space in the filename) was never picked up by GitHub
+  Actions, it did not install the project's dependencies, and its pytest step ended in
+  `|| true`, which masked every failure. T105 replaced it with `.github/workflows/ci.yml`
+  and real gates. The T006 entry above is kept for history; the authoritative CI definition
+  is `.github/workflows/ci.yml`.
+- **Session cookies are deferred.** T104 listed a session-based strategy. It is deliberately
+  not implemented in the core engine: the desktop and Android clients authenticate against
+  the local core service, and a browser-style cookie session would add CSRF surface without a
+  consumer. Revisit in Phase 2 if a browser-hosted surface appears.
+
+---
+*Task queue is authoritative. Phase 0 complete — Phase 1 T101-T105 complete, T106 next.*

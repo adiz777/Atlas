@@ -2,14 +2,44 @@
 
 ## Phase 0 (Foundation) — All Complete ✅
 
-No active known issues. All T001-T004 tasks completed successfully.
+No active known issues. All T001-T006 tasks completed successfully.
 
-## Phase 1 (Core Engine) — Assumed Risks
+## Phase 1 (Core Engine)
 
+### Active Issues
+| ID | Issue | Status | Mitigation Notes |
+|----|-------|--------|-----------------|
+| I01 | API error envelope not implemented — the contract standards specify `{"error": {"code", "message"}}`, but FastAPI emits `{"detail": ...}` | Open | Add an exception handler in `atlas/core/app.py` during T106, or record the deviation in `DECISIONS.md`. Do not let the two drift silently. |
+| I02 | Content read/write auth policy is undefined — the roadmap does not state whether content reads are public | Open | Default: reads open, writes authenticated. Record the decision in `DECISIONS.md` when T106 closes. |
+| I03 | `content_fts` has two owners — created at runtime by `atlas/core/db/base.py` and by the Alembic migration | Open | Both must stay idempotent and in sync. T106 must not add a third owner. |
+| I04 | Revoked-token rows are never pruned | Open (low severity) | `revoked_tokens.expires_at` is populated, so a periodic prune job can delete expired rows. Not yet scheduled. |
+| I05 | `get_api_key` writes `last_used_at` on every request | Open (low severity) | Correct but chatty on SQLite. Consider throttling the write to once per minute if API-key traffic becomes high. |
+
+### Resolved in T105
+| ID | Issue | Status | Resolution |
+|----|-------|--------|------------|
+| I06 | `get_current_user` returned a hard-coded "system" identity — protected routes were never authenticated | Resolved | T105 replaced it with real JWT verification and a database lookup. 105 tests cover the unauthorized paths. |
+| I07 | Logout was a no-op — revoked tokens kept working until natural expiry | Resolved | T105 writes a `revoked_tokens` row keyed on `jti` and checks it on every request. |
+| I08 | API keys were not database-backed | Resolved | T105 stores a SHA-256 hash plus a non-secret prefix; the plaintext is shown once. |
+| I09 | `TokenPayload.username` was declared non-optional but could be absent; `Optional`/`AuthContext` were undefined | Resolved | T105 rewrote `schemas.py` with accurate types; no undefined names remain. |
+| I10 | `passlib` was installed but unused and is incompatible with current bcrypt releases | Resolved | Removed from the dependency set; `bcrypt` is used directly. |
+| I11 | The Alembic baseline migration was a no-op — a migrated database did not match the application schema | Resolved | T105 replaced it with a real baseline (5 tables, indexes, uniques, FTS5 virtual table + triggers, working downgrade). |
+| I12 | CI never ran: the workflow file was named `ci.yml` with a space, dependencies were not installed, and pytest ended in `|| true` | Resolved | T105 renamed it to `.github/workflows/ci.yml`, added dependency installation, and made every gate fail the job. |
+| I13 | Dependencies were undeclared and tracked `__pycache__` was committed | Resolved | T105 added `.gitignore`, pinned `requirements.txt` / `requirements-dev.txt`, and untracked the compiled artifacts. |
+| I14 | Malformed module filenames (`db models.py`, `security/auth__init__.py`) and broken `_init__.py` packages | Resolved | Renamed via `git mv`; malformed duplicates deleted. |
+| I15 | SQLModel's default singular table names broke foreign-key resolution | Resolved | Every model declares an explicit `__tablename__`. |
+| I16 | `bcrypt` silently truncates passwords beyond 72 bytes | Resolved | Passwords are SHA-256 pre-hashed and base64-encoded before bcrypt; verified by test. |
+| I17 | Stale module-level `get_settings()` snapshots froze configuration at import time | Resolved | `get_settings()` is now called lazily inside the functions that need it. |
+| I18 | API key prefix generation and extraction disagreed on the prefix format | Resolved | Keys now use `atlas_<prefix>_<secret>`; generation and extraction share the same format, and the length is bounded by configuration. |
+| I19 | Login timing could reveal whether a username exists | Resolved | A dummy bcrypt hash is evaluated on the unknown-user path; the 401 body is byte-identical in both cases. |
+
+### Assumed Risks
 | ID | Risk | Status | Mitigation Notes |
 |----|------|--------|-----------------|
 | R01 | SQLite FTS5 relevance ranking issues | Assumed | Prototype search queries early; document limitations in ARCHITECTURE.md |
 | R02 | Alembic migration conflicts | Assumed | Squash migrations; squash branches before merge; keep migration history clean |
+| R12 | A shared signing key across desktop and mobile clients | Assumed | The desktop and Android clients talk to the local core service, so the key never leaves the machine. Revisit when a remote tier is added. |
+| R13 | HS256 key distribution if a home-server tier is added | Assumed | Re-evaluate RS256/EdDSA at that point; recorded as an open question in D013. |
 
 ## Phase 2 (Desktop Tauri 2 + React) — Assumed Risks
 
@@ -42,7 +72,8 @@ No active known issues. All T001-T004 tasks completed successfully.
 
 ## Document Conventions
 - **ID**: Risk identifier matching the consolidated risk register in ROADMAP.md
-- **Status**: "Assumed" = risk identified but not yet encountered; will be validated during respective phase implementation
+- **Status**: "Assumed" = risk identified but not yet encountered; "Open" = a real, currently
+  unaddressed issue; "Resolved" = fixed and verified
 - All risks are documented in ROADMAP.md Appendix for full context
 
 ## Update Protocol
@@ -55,4 +86,4 @@ No active known issues. All T001-T004 tasks completed successfully.
 2026-12-11
 
 ### Maintainer
-Lead Architect / Current Agent Session
+Lead Architect / OpenCode Agent Session
