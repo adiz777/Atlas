@@ -45,7 +45,7 @@ from typing import Any, Protocol
 
 from sqlmodel import Session, col, func, select
 
-from atlas.core.db.models import ContentPack, utcnow
+from atlas.core.db.models import ContentPack, CuisinePreference, utcnow
 from atlas.core.services.pagination import Page
 
 logger = logging.getLogger(__name__)
@@ -609,6 +609,131 @@ def manifest_to_dict(manifest: PackManifest) -> dict[str, Any]:
     }
 
 
+# --- Version comparison ---------------------------------------------------
+
+
+class InvalidVersionError(ContentPackServiceError):
+    """Raised when a version string is not a valid SemVer 2.0.0 version."""
+
+    status_code = 400
+    code = "ERR_INVALID_VERSION"
+
+
+@dataclass(frozen=True)
+class SemVer:
+    """A parsed SemVer 2.0.0 version.
+
+    Build metadata is parsed but deliberately ignored when comparing two
+    versions: SemVer 2.0.0 §10 states that build metadata MUST be ignored
+    when determining version precedence.
+    """
+
+    major: int
+    minor: int
+    patch: int
+    prerelease: tuple[str, ...] = ()
+    build: tuple[str, ...] = ()
+
+    def precedence_key(self) -> tuple[Any, ...]:
+        """Return a sort key implementing the SemVer precedence rules.
+
+        The prerelease component is encoded as a tuple that sorts *below*
+        every release version and compares identifier by identifier, exactly
+        as SemVer 2.0.0 §11 requires:
+
+        * a version with a prerelease has lower precedence than the
+          associated normal version;
+        * numeric identifiers compare numerically and always rank below
+          alphanumeric identifiers;
+        * alphanumeric identifiers compare lexically in ASCII sort order;
+        * a larger set of identifiers has higher precedence when all the
+          preceding identifiers are equal.
+        """
+        if not self.prerelease:
+            # ``(1,)`` sorts above every prerelease marker ``(0, ...)``.
+            return (self.major, self.minor, self.patch, (1,))
+
+        encoded: list[tuple[int, Any]] = [(0, Any)]
+        for identifier in self.prerelease:
+            if identifier.isdigit():
+                encoded.append((0, int(identifier)))
+            else:
+                # Alphanumeric identifiers rank above numeric ones; the
+                # identifier itself is compared in ASCII sort order.
+                encoded.append((1, identifier))
+        return (self.major, self.minor, self.patch, (0, tuple(encoded)))
+
+
+def parse_version(value: str) -> SemVer:
+    """Parse a SemVer 2.0.0 version string.
+
+    Raises:
+        InvalidVersionError: The value is not a valid SemVer version.
+    """
+    raw = (value or "").strip()
+    match = SEMVER_PATTERN.match(raw)
+    if match is None:
+        raise InvalidVersionError(f"'{value}' is not a valid SemVer version")
+
+    # Split the version into its core, prerelease and build parts. The
+    # prerelease is introduced by the first hyphen, the build metadata by
+    # the first plus sign — and the build metadata may carry hyphens of its
+    # own, so the core is isolated first.
+    core_and_build, hyphen, prerelease_and_build = raw.partition("-")
+    core, plus, build_text = core_and_build.partition("+")
+    major, minor, patch = (int(part) for part in core.split("."))
+
+    prerelease: tuple[str, ...] = ()
+    build: tuple[str, ...] = ()
+    if hyphen:
+        prerelease_text, _, prerelease_build = prerelease_and_build.partition("+")
+        prerelease = tuple(part for part in prerelease_text.split(".") if part)
+        build_text = prerelease_build
+    if plus or build_text:
+        build = tuple(part for part in build_text.split(".") if part)
+
+    return SemVer(
+        major=major,
+        minor=minor,
+        patch=patch,
+        prerelease=prerelease,
+        build=build,
+    )
+
+
+def compare_versions(left: str, right: str) -> int:
+    """Compare two SemVer versions.
+
+    Returns ``-1`` when ``left`` has lower precedence than ``right``, ``0``
+    when they have equal precedence and ``1`` when ``left`` has higher
+    precedence. The comparison follows SemVer 2.0.0 §11, so ``1.10.0`` is
+    newer than ``1.9.0`` — a lexicographic comparison would get that
+    backwards.
+
+    Raises:
+        InvalidVersionError: Either value is not a valid SemVer version.
+    """
+    left_key = parse_version(left).precedence_key()
+    right_key = parse_version(right).precedence_key()
+    if left_key < right_key:
+        return -1
+    if left_key > right_key:
+        return 1
+    return 0
+
+
+def is_newer_version(candidate: str, current: str) -> bool:
+    """Whether ``candidate`` has higher precedence than ``current``.
+
+    A version that cannot be parsed is never treated as newer, so a
+    malformed manifest can never make ATLAS offer a bogus update.
+    """
+    try:
+        return compare_versions(candidate, current) > 0
+    except InvalidVersionError:
+        return False
+
+
 # --- State machine -------------------------------------------------------
 
 
@@ -759,6 +884,33 @@ def expected_digest(manifest_hash: str) -> str:
     return match.group(1).lower()
 
 
+#: A bare hexadecimal SHA-256 digest.
+DIGEST_PATTERN = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+def installed_digest(pack: ContentPack) -> str:
+    """Return the digest the *installed* archive of ``pack`` must match.
+
+    The offered manifest hash (``expected_hash``) describes the version that
+    is currently on offer, while ``installed_hash`` describes the archive
+    that is actually on disk. The two differ as soon as a newer manifest is
+    registered, so the local integrity checks compare against the installed
+    digest — otherwise registering a new version would make the startup
+    sweep declare the perfectly good installed pack corrupted (D029).
+
+    Packs installed before the ``installed_hash`` column existed fall back
+    to the offered manifest hash, which was the same value at the time.
+    """
+    recorded = (pack.installed_hash or "").strip()
+    if recorded:
+        if DIGEST_PATTERN.match(recorded) is None:
+            raise IntegrityVerificationError(
+                f"Content pack '{pack.pack_id}' has a malformed installed digest"
+            )
+        return recorded.lower()
+    return expected_digest(pack.expected_hash)
+
+
 def directory_size(path: Path) -> int:
     """Return the total size in bytes of every file below ``path``."""
     if not path.exists():
@@ -859,8 +1011,13 @@ def list_packs(
     order: str = "asc",
     state: str | None = None,
     cuisine: str | None = None,
+    enabled_only: bool = False,
 ) -> Page[ContentPack]:
     """Return a filtered, sorted page of content packs.
+
+    Args:
+        enabled_only: When true, packs that the user has disabled through
+            their per-cuisine preference are left out of the result.
 
     Raises:
         InvalidPackError: The page, page size, sort field or sort order is
@@ -886,6 +1043,8 @@ def list_packs(
         conditions.append(
             col(ContentPack.cuisines).like(f'%"{cuisine.strip().lower()}"%')
         )
+    if enabled_only:
+        conditions.append(col(ContentPack.enabled).is_(True))
 
     statement = select(ContentPack)
     count_statement = select(func.count(col(ContentPack.id)))
@@ -961,13 +1120,26 @@ def register_pack(session: Session, manifest: PackManifest) -> ContentPack:
     statement = select(ContentPack).where(col(ContentPack.pack_id) == manifest.id)
     existing = session.exec(statement).first()
 
+    # A pack is enabled while at least one of its cuisines is enabled. The
+    # preference table records only the choices the user has actually made,
+    # so a cuisine without a row counts as enabled.
+    preferences = {
+        item.cuisine: item.enabled
+        for item in session.exec(select(CuisinePreference)).all()
+    }
+    cuisines = list(manifest.cuisines)
+    enabled = any(
+        preferences.get(" ".join(cuisine.strip().lower().split()), True)
+        for cuisine in cuisines
+    )
+
     if existing is None:
         pack = ContentPack(
             pack_id=manifest.id,
             name=manifest.name,
             version=manifest.version,
             description=manifest.description,
-            cuisines=json.dumps(list(manifest.cuisines)),
+            cuisines=json.dumps(cuisines),
             license=assessment.identifier,
             license_category=assessment.category,
             attribution_required=assessment.attribution_required,
@@ -975,6 +1147,7 @@ def register_pack(session: Session, manifest: PackManifest) -> ContentPack:
             expected_hash=manifest.hash,
             state=PackState.DISCOVERED,
             source_url=manifest.url,
+            enabled=enabled,
             endpoints=json.dumps(
                 [
                     {
@@ -998,7 +1171,8 @@ def register_pack(session: Session, manifest: PackManifest) -> ContentPack:
     existing.name = manifest.name
     existing.version = manifest.version
     existing.description = manifest.description
-    existing.cuisines = json.dumps(list(manifest.cuisines))
+    existing.cuisines = json.dumps(cuisines)
+    existing.enabled = enabled
     existing.license = assessment.identifier
     existing.license_category = assessment.category
     existing.attribution_required = assessment.attribution_required
@@ -1157,6 +1331,7 @@ class _InstallSnapshot:
     size_actual: int | None
     download_size: int | None
     actual_hash: str | None
+    installed_hash: str | None
     installed_at: datetime | None
 
 
@@ -1168,6 +1343,7 @@ def _snapshot(pack: ContentPack) -> _InstallSnapshot:
         size_actual=pack.size_actual,
         download_size=pack.download_size,
         actual_hash=pack.actual_hash,
+        installed_hash=pack.installed_hash,
         installed_at=pack.installed_at,
     )
 
@@ -1179,7 +1355,506 @@ def _restore_snapshot(pack: ContentPack, snapshot: _InstallSnapshot) -> None:
     pack.size_actual = snapshot.size_actual
     pack.download_size = snapshot.download_size
     pack.actual_hash = snapshot.actual_hash
+    pack.installed_hash = snapshot.installed_hash
     pack.installed_at = snapshot.installed_at
+
+
+# --- Update detection and planning -----------------------------------------
+
+
+#: A pack whose offered version is newer than the installed one.
+ACTION_UPDATE = "update"
+
+#: A pack that has to be downloaded before the target can be reached.
+ACTION_INSTALL = "install"
+
+#: A pack that is already at the requested version.
+ACTION_CURRENT = "current"
+
+#: A pack that is referenced as a dependency but is not in the catalogue.
+ACTION_UNAVAILABLE = "unavailable"
+
+
+@dataclass(frozen=True)
+class UpdateCandidate:
+    """A pack whose offered version is newer than the installed one.
+
+    The candidate is a *read-only* description: detecting it never changes
+    the catalogue and never downloads anything.
+    """
+
+    pack_id: str
+    name: str
+    current_version: str
+    target_version: str
+    size_estimate: int
+    cuisines: tuple[str, ...]
+    dependencies: tuple[str, ...]
+    license: str
+
+
+@dataclass(frozen=True)
+class UpdateStep:
+    """One step of a dependency-aware update plan."""
+
+    pack_id: str
+    action: str
+    current_version: str | None
+    target_version: str | None
+    satisfied: bool
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class UpdatePlan:
+    """The ordered plan that brings a pack to its offered version.
+
+    ``steps`` lists the packs in the order they have to be handled —
+    dependencies first — and ``missing_dependencies`` names the packs that
+    are not installed yet. A missing dependency is **surfaced, never
+    downloaded implicitly**: the user has to confirm and install it first.
+    """
+
+    pack_id: str
+    current_version: str | None
+    target_version: str
+    steps: tuple[UpdateStep, ...]
+    missing_dependencies: tuple[str, ...]
+    blocked: bool
+    blocking_reason: str | None = None
+
+
+@dataclass(frozen=True)
+class PackVerificationResult:
+    """The outcome of re-verifying one installed pack."""
+
+    pack_id: str
+    status: str
+    expected_hash: str | None
+    actual_hash: str | None
+    checked_at: datetime
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class StartupVerificationReport:
+    """The outcome of the start-up integrity sweep."""
+
+    checked_at: datetime
+    results: tuple[PackVerificationResult, ...]
+    verified: int
+    failed: int
+
+
+#: The installed pack passed the local integrity check.
+VERIFICATION_VERIFIED = "verified"
+
+#: The installed pack failed the local integrity check and was rolled back.
+VERIFICATION_FAILED = "failed"
+
+
+def detect_update_candidates(
+    session: Session,
+    *,
+    pack_ids: Iterable[str] | None = None,
+    enabled_only: bool = False,
+) -> tuple[UpdateCandidate, ...]:
+    """Return the packs whose offered version is newer than the installed one.
+
+    The comparison follows SemVer precedence, so ``1.10.0`` is correctly
+    recognised as newer than ``1.9.0``. A pack that is not installed is
+    never an update candidate — it is a first-time download and goes
+    through the same confirmation gate.
+
+    The function is read-only: it never mutates the catalogue and never
+    downloads anything.
+    """
+    statement = select(ContentPack)
+    if pack_ids is not None:
+        wanted = {item.strip() for item in pack_ids if item.strip()}
+        if not wanted:
+            return ()
+        statement = statement.where(col(ContentPack.pack_id).in_(wanted))
+    if enabled_only:
+        statement = statement.where(col(ContentPack.enabled).is_(True))
+
+    packs = list(session.exec(statement).all())
+
+    candidates: list[UpdateCandidate] = []
+    for pack in packs:
+        if not pack.installed_version or not pack.install_path:
+            continue
+        if not is_newer_version(pack.version, pack.installed_version):
+            continue
+        candidates.append(
+            UpdateCandidate(
+                pack_id=pack.pack_id,
+                name=pack.name,
+                current_version=pack.installed_version,
+                target_version=pack.version,
+                size_estimate=pack.size_estimate,
+                cuisines=tuple(_load_json(pack.cuisines, [])),
+                dependencies=tuple(_load_json(pack.dependencies, [])),
+                license=pack.license,
+            )
+        )
+
+    candidates.sort(key=lambda item: item.pack_id)
+    return tuple(candidates)
+
+
+@dataclass(frozen=True)
+class InstalledPackSummary:
+    """A read-only summary of one installed content pack."""
+
+    pack_id: str
+    name: str
+    installed_version: str
+    offered_version: str
+    state: str
+    enabled: bool
+    install_path: str | None
+    size_actual: int | None
+    installed_at: datetime | None
+
+
+@dataclass(frozen=True)
+class ContentPackStatus:
+    """The read-only "what is installed / what is out of date" surface.
+
+    The status is assembled from the local catalogue only: nothing is
+    downloaded and no source is contacted, so it is available offline.
+    """
+
+    total: int
+    installed: int
+    out_of_date: int
+    installed_packs: tuple[InstalledPackSummary, ...]
+    update_candidates: tuple[UpdateCandidate, ...]
+
+
+def pack_status(session: Session, *, enabled_only: bool = False) -> ContentPackStatus:
+    """Return the read-only installation and update status of the catalogue."""
+    statement = select(ContentPack)
+    if enabled_only:
+        statement = statement.where(col(ContentPack.enabled).is_(True))
+    packs = list(session.exec(statement).all())
+
+    installed: list[InstalledPackSummary] = []
+    for pack in packs:
+        if not pack.install_path or not pack.installed_version:
+            continue
+        installed.append(
+            InstalledPackSummary(
+                pack_id=pack.pack_id,
+                name=pack.name,
+                installed_version=pack.installed_version,
+                offered_version=pack.version,
+                state=pack.state,
+                enabled=pack.enabled,
+                install_path=pack.install_path,
+                size_actual=pack.size_actual,
+                installed_at=pack.installed_at,
+            )
+        )
+    installed.sort(key=lambda item: item.pack_id)
+
+    candidates = detect_update_candidates(session, enabled_only=enabled_only)
+
+    return ContentPackStatus(
+        total=len(packs),
+        installed=len(installed),
+        out_of_date=len(candidates),
+        installed_packs=tuple(installed),
+        update_candidates=candidates,
+    )
+
+
+def _dependency_step(
+    session: Session,
+    pack_id: str,
+    catalogue: dict[str, ContentPack],
+) -> UpdateStep:
+    """Describe what has to happen to one dependency of an update plan."""
+    dependency = catalogue.get(pack_id)
+    if dependency is None:
+        return UpdateStep(
+            pack_id=pack_id,
+            action=ACTION_UNAVAILABLE,
+            current_version=None,
+            target_version=None,
+            satisfied=False,
+            reason="the dependency is not registered in the catalogue",
+        )
+
+    if not dependency.install_path or not dependency.installed_version:
+        return UpdateStep(
+            pack_id=pack_id,
+            action=ACTION_INSTALL,
+            current_version=None,
+            target_version=dependency.version,
+            satisfied=False,
+            reason="the dependency is not installed",
+        )
+
+    if is_newer_version(dependency.version, dependency.installed_version):
+        return UpdateStep(
+            pack_id=pack_id,
+            action=ACTION_UPDATE,
+            current_version=dependency.installed_version,
+            target_version=dependency.version,
+            satisfied=False,
+            reason="the dependency has a newer version available",
+        )
+
+    return UpdateStep(
+        pack_id=pack_id,
+        action=ACTION_CURRENT,
+        current_version=dependency.installed_version,
+        target_version=dependency.version,
+        satisfied=True,
+        reason=None,
+    )
+
+
+def build_update_plan(session: Session, pack_id: str) -> UpdatePlan:
+    """Build the dependency-aware plan for bringing ``pack_id`` up to date.
+
+    The plan lists every pack that has to be handled, dependencies first.
+    A dependency that is not installed is reported as a missing dependency
+    and makes the plan *blocked*: ATLAS never downloads a dependency
+    implicitly — the user has to confirm and install it like any other pack.
+
+    Raises:
+        ContentPackNotFoundError: No pack with that identifier exists.
+    """
+    target = _pack_or_404(session, pack_id)
+
+    catalogue = {item.pack_id: item for item in session.exec(select(ContentPack)).all()}
+
+    steps: list[UpdateStep] = []
+    missing: list[str] = []
+    visiting: list[str] = []
+    visited: set[str] = set()
+    cycle: list[str] | None = None
+
+    def visit(current_id: str) -> None:
+        """Collect the dependency steps of ``current_id``, deepest first."""
+        nonlocal cycle
+        if cycle is not None:
+            return
+        if current_id in visiting:
+            cycle = [*visiting[visiting.index(current_id) :], current_id]
+            return
+        if current_id in visited:
+            return
+
+        visiting.append(current_id)
+        current = catalogue.get(current_id)
+        dependencies = (
+            [str(item) for item in _load_json(current.dependencies, [])]
+            if current is not None
+            else []
+        )
+        for dependency_id in dependencies:
+            visit(dependency_id)
+        visiting.pop()
+
+        if current is None:
+            steps.append(
+                UpdateStep(
+                    pack_id=current_id,
+                    action=ACTION_UNAVAILABLE,
+                    current_version=None,
+                    target_version=None,
+                    satisfied=False,
+                    reason="the dependency is not registered in the catalogue",
+                )
+            )
+            if current_id not in missing:
+                missing.append(current_id)
+        else:
+            steps.append(_dependency_step(session, current_id, catalogue))
+            if (
+                not (current.install_path and current.installed_version)
+                and current_id not in missing
+            ):
+                missing.append(current_id)
+        visited.add(current_id)
+
+    for dependency_id in [str(item) for item in _load_json(target.dependencies, [])]:
+        visit(dependency_id)
+
+    if cycle is not None:
+        return UpdatePlan(
+            pack_id=pack_id,
+            current_version=target.installed_version,
+            target_version=target.version,
+            steps=tuple(steps),
+            missing_dependencies=tuple(missing),
+            blocked=True,
+            blocking_reason=(
+                "the dependency graph contains a cycle: " + " -> ".join(cycle)
+            ),
+        )
+
+    # The target pack itself closes the plan.
+    steps.append(_target_step(target))
+
+    blocked = bool(missing)
+    reason = None
+    if blocked:
+        reason = "the following dependencies must be installed first: " + ", ".join(
+            missing
+        )
+
+    return UpdatePlan(
+        pack_id=pack_id,
+        current_version=target.installed_version,
+        target_version=target.version,
+        steps=tuple(steps),
+        missing_dependencies=tuple(missing),
+        blocked=blocked,
+        blocking_reason=reason,
+    )
+
+
+def _target_step(pack: ContentPack) -> UpdateStep:
+    """Describe what has to happen to the pack the plan is built for."""
+    if not pack.install_path or not pack.installed_version:
+        return UpdateStep(
+            pack_id=pack.pack_id,
+            action=ACTION_INSTALL,
+            current_version=None,
+            target_version=pack.version,
+            satisfied=False,
+            reason="the pack is not installed",
+        )
+    if is_newer_version(pack.version, pack.installed_version):
+        return UpdateStep(
+            pack_id=pack.pack_id,
+            action=ACTION_UPDATE,
+            current_version=pack.installed_version,
+            target_version=pack.version,
+            satisfied=False,
+            reason="a newer version is available",
+        )
+    return UpdateStep(
+        pack_id=pack.pack_id,
+        action=ACTION_CURRENT,
+        current_version=pack.installed_version,
+        target_version=pack.version,
+        satisfied=True,
+        reason=None,
+    )
+
+
+# --- Cuisine preferences ---------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CuisineState:
+    """The enable/disable state of one cuisine category."""
+
+    cuisine: str
+    enabled: bool
+    pack_count: int
+
+
+def is_cuisine_enabled(session: Session, cuisine: str) -> bool:
+    """Whether the given cuisine is enabled.
+
+    A cuisine the user has never touched is enabled: the preference table
+    only records the choices that were actually made.
+    """
+    normalised = " ".join(cuisine.strip().lower().split())
+    if not normalised:
+        return True
+    statement = select(CuisinePreference).where(
+        col(CuisinePreference.cuisine) == normalised
+    )
+    preference = session.exec(statement).first()
+    if preference is None:
+        return True
+    return preference.enabled
+
+
+def list_cuisines(session: Session) -> tuple[CuisineState, ...]:
+    """Return every known cuisine with its enable state and pack count."""
+    counts: dict[str, int] = {}
+    for pack in session.exec(select(ContentPack)).all():
+        for cuisine in _load_json(pack.cuisines, []):
+            key = " ".join(str(cuisine).strip().lower().split())
+            if key:
+                counts[key] = counts.get(key, 0) + 1
+
+    preferences = {
+        item.cuisine: item.enabled
+        for item in session.exec(select(CuisinePreference)).all()
+    }
+
+    names = sorted(set(counts) | set(preferences))
+    return tuple(
+        CuisineState(
+            cuisine=name,
+            enabled=preferences.get(name, True),
+            pack_count=counts.get(name, 0),
+        )
+        for name in names
+    )
+
+
+def _refresh_pack_enablement(session: Session) -> None:
+    """Recompute the ``enabled`` flag of every pack from the preferences."""
+    preferences = {
+        item.cuisine: item.enabled
+        for item in session.exec(select(CuisinePreference)).all()
+    }
+    for pack in session.exec(select(ContentPack)).all():
+        cuisines = [
+            " ".join(str(item).strip().lower().split())
+            for item in _load_json(pack.cuisines, [])
+        ]
+        cuisines = [item for item in cuisines if item]
+        if not cuisines:
+            pack.enabled = True
+            continue
+        pack.enabled = any(preferences.get(cuisine, True) for cuisine in cuisines)
+
+
+def set_cuisine_enabled(
+    session: Session, cuisine: str, *, enabled: bool
+) -> CuisineState:
+    """Enable or disable an entire cuisine category.
+
+    The choice is persisted, so it survives a restart, and the
+    enablement of every pack that declares the cuisine is recomputed so
+    the catalogue listing honours it.
+    """
+    normalised = " ".join(cuisine.strip().lower().split())
+    if not normalised:
+        raise InvalidPackError("A cuisine name must not be empty")
+
+    statement = select(CuisinePreference).where(
+        col(CuisinePreference.cuisine) == normalised
+    )
+    preference = session.exec(statement).first()
+    if preference is None:
+        preference = CuisinePreference(cuisine=normalised, enabled=enabled)
+    else:
+        preference.enabled = enabled
+    preference.updated_at = utcnow()
+    session.add(preference)
+    session.commit()
+
+    _refresh_pack_enablement(session)
+    session.commit()
+
+    states = {item.cuisine: item for item in list_cuisines(session)}
+    return states.get(
+        normalised,
+        CuisineState(cuisine=normalised, enabled=enabled, pack_count=0),
+    )
 
 
 # --- Orchestration --------------------------------------------------------
@@ -1370,6 +2045,7 @@ class ContentPackOrchestrator:
             pack.size_actual = size_actual
             pack.download_size = download_size
             pack.actual_hash = actual
+            pack.installed_hash = actual
             pack.installed_at = utcnow()
             pack.last_error = None
             pack.updated_at = utcnow()
@@ -1515,6 +2191,7 @@ class ContentPackOrchestrator:
             pack.installed_version = None
             pack.size_actual = None
             pack.download_size = None
+            pack.installed_hash = None
             pack.installed_at = None
             if not corrupted:
                 pack.actual_hash = None
@@ -1529,7 +2206,7 @@ class ContentPackOrchestrator:
     # --- Verification and removal ---
 
     def verify_installed(self, session: Session, pack: ContentPack) -> ContentPack:
-        """Re-verify an installed pack against its manifest hash.
+        """Re-verify an installed pack against its installed digest.
 
         The check is entirely local, so it works while offline. A mismatch
         rolls the pack back: the files are removed and the pack is marked
@@ -1538,7 +2215,7 @@ class ContentPackOrchestrator:
         Raises:
             PackInstallationError: The pack is not installed.
             IntegrityVerificationError: The installed files no longer match
-                the manifest hash; the pack has been rolled back.
+                the recorded digest; the pack has been rolled back.
         """
         if not pack.install_path:
             raise PackInstallationError(
@@ -1555,6 +2232,7 @@ class ContentPackOrchestrator:
             pack.installed_version = None
             pack.size_actual = None
             pack.actual_hash = None
+            pack.installed_hash = None
             pack.last_error = (
                 f"Installed content pack '{pack.pack_id}' is missing from disk"
             )
@@ -1566,7 +2244,7 @@ class ContentPackOrchestrator:
                 "been rolled back"
             )
 
-        expected = expected_digest(pack.expected_hash)
+        expected = installed_digest(pack)
         actual = sha256_file(archive)
         if actual != expected:
             shutil.rmtree(directory, ignore_errors=True)
@@ -1575,6 +2253,7 @@ class ContentPackOrchestrator:
             pack.install_path = None
             pack.installed_version = None
             pack.size_actual = None
+            pack.installed_hash = None
             pack.last_error = (
                 f"Integrity verification failed for '{pack.pack_id}': "
                 f"expected {expected}, got {actual}"
@@ -1582,6 +2261,14 @@ class ContentPackOrchestrator:
             pack.updated_at = utcnow()
             session.add(pack)
             session.commit()
+            logger.warning(
+                "Content pack integrity check failed: pack_id=%s "
+                "expected_hash=%s actual_hash=%s timestamp=%s",
+                pack.pack_id,
+                expected,
+                actual,
+                utcnow().isoformat(),
+            )
             raise IntegrityVerificationError(
                 f"Integrity verification failed for '{pack.pack_id}'. The pack "
                 "has been removed."
@@ -1593,6 +2280,87 @@ class ContentPackOrchestrator:
         session.commit()
         session.refresh(pack)
         return pack
+
+    def verify_installed_packs(self, session: Session) -> StartupVerificationReport:
+        """Re-verify every installed pack — the start-up integrity sweep.
+
+        ``ARCHITECTURE.md`` requires that every installed pack's hash is
+        re-verified on every app start-up. The sweep is an **explicit**
+        service call that the desktop client invokes when it starts: the
+        service layer must not depend on FastAPI or on an import-time side
+        effect (D023, D031).
+
+        The sweep is:
+
+        * **local** — it re-hashes the archive that is already on disk and
+          never touches the configured source, so it works offline;
+        * **idempotent** — a pack that has already been rolled back has no
+          install path and is therefore not visited again;
+        * **non-fatal** — a corrupted pack is reported in the result set
+          instead of aborting the sweep, so one bad pack cannot hide the
+          state of the others.
+
+        A pack whose files no longer match its recorded digest is rolled
+        back through the existing rollback path, so the removal, the state
+        change and the recorded error are identical to a manual
+        verification.
+        """
+        statement = select(ContentPack).where(
+            col(ContentPack.install_path).is_not(None)
+        )
+        packs = list(session.exec(statement).all())
+
+        results: list[PackVerificationResult] = []
+        for pack in sorted(packs, key=lambda item: item.pack_id):
+            expected: str | None = None
+            actual: str | None = None
+            error: str | None = None
+            try:
+                expected = installed_digest(pack)
+                archive = Path(pack.install_path or "") / "pack.zip"
+                actual = sha256_file(archive) if archive.is_file() else None
+                self.verify_installed(session, pack)
+                results.append(
+                    PackVerificationResult(
+                        pack_id=pack.pack_id,
+                        status=VERIFICATION_VERIFIED,
+                        expected_hash=expected,
+                        actual_hash=actual,
+                        checked_at=utcnow(),
+                        error=None,
+                    )
+                )
+            except (IntegrityVerificationError, InvalidManifestError) as exc:
+                # The pack has already been rolled back by the verification
+                # path. The failure is logged with the pack identifier, the
+                # expected digest, the observed digest and a timestamp so
+                # the event can be audited.
+                error = str(exc)
+                logger.warning(
+                    "Content pack startup verification failed: pack_id=%s "
+                    "expected_hash=%s actual_hash=%s timestamp=%s",
+                    pack.pack_id,
+                    expected,
+                    actual,
+                    utcnow().isoformat(),
+                )
+                results.append(
+                    PackVerificationResult(
+                        pack_id=pack.pack_id,
+                        status=VERIFICATION_FAILED,
+                        expected_hash=expected,
+                        actual_hash=actual,
+                        checked_at=utcnow(),
+                        error=error,
+                    )
+                )
+
+        return StartupVerificationReport(
+            checked_at=utcnow(),
+            results=tuple(results),
+            verified=sum(1 for item in results if item.status == VERIFICATION_VERIFIED),
+            failed=sum(1 for item in results if item.status == VERIFICATION_FAILED),
+        )
 
     def _write_licence_metadata(self, pack: ContentPack) -> None:
         """Write the pack's licence metadata to ``content/licenses/``.

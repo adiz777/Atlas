@@ -316,3 +316,50 @@ Each entry includes the decision, alternatives considered, and the rationale.
 - **Consequence**: `state` is not a cache of "is this pack installed"; clients must read `install_path` or `installed_version` for that. The distinction is documented on the column and in the service docstrings
 - **Date**: 2026-12-11
 - **Author**: Lead Architect
+
+### D028: Version Comparison Follows SemVer 2.0.0 Precedence
+- **Decision**: The offered `version` and the recorded `installed_version` are compared with a SemVer 2.0.0 parser implemented in the service layer (`parse_version`, `compare_versions`, `is_newer_version`). Build metadata is ignored, prerelease identifiers rank below the associated release and are compared identifier by identifier — numeric identifiers numerically, alphanumeric identifiers in ASCII order. A version that does not parse is never treated as newer.
+- **Alternatives**: Compare the version strings lexicographically, compare only the numeric `major.minor.patch` components, adopt a third-party SemVer library, and treat a malformed version as "newer" so the user is offered it anyway
+- **Rationale**:
+  - A lexicographic comparison makes `1.10.0` *older* than `1.9.0` because `"1"` sorts before `"9"`. That is the exact bug the acceptance criteria call out, and it would silently hide a real update
+  - Comparing only `major.minor.patch` discards the prerelease information the manifest format already carries, so a `1.0.0-rc.1` release would be treated as identical to `1.0.0`
+  - The curated-identifier precedent set by D025 applies here too: a small, dependency-free parser is auditable and adds no supply-chain surface to a module whose whole purpose is to verify what it downloads
+  - Failing closed on an unparseable version is the safe direction — a pack is never offered as an update on the strength of a string the engine could not understand
+- **Consequence**: `compare_versions` returns `-1`, `0` or `1` and raises `InvalidVersionError` on a malformed input; `is_newer_version` swallows that error and returns `False`. The SemVer rules are covered by a parameterised test over ten precedence pairs
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D029: The Installed Digest Is Recorded Separately From the Offered Digest
+- **Decision**: `content_packs` carries two digest columns. `expected_hash` describes the version currently on offer (the manifest hash); `installed_hash` records the digest of the archive that is actually on disk. The start-up integrity sweep compares the file against `installed_hash`, never against `expected_hash`.
+- **Alternatives**: Compare the installed file against `expected_hash` and treat a mismatch as corruption, keep only one digest and overwrite it when a new manifest is registered, store the installed digest in the on-disk `hash.txt` only
+- **Rationale**:
+  - Registering a newer manifest changes `expected_hash` while the installed files are untouched. Comparing against `expected_hash` would therefore declare a perfectly good installation corrupted the moment a new version is offered — and the rollback would delete a pack the user never broke
+  - Overwriting a single column loses the ability to answer "is what I have the thing I think I have?", which is the whole point of the integrity protocol
+  - The on-disk `hash.txt` cannot be the source of truth for the sweep: it is part of the installed payload, so a tamperer who rewrites it would defeat the check. The digest has to live outside the payload it protects
+- **Consequence**: The additive migration `d5b9c3e2f8a4` adds the nullable `installed_hash` column; `expected_hash` keeps its meaning. A test registers a newer manifest over a good installation and proves the sweep still accepts it
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D030: Per-Cuisine Enablement Is a Preference Row, and the Pack Flag Is Denormalised
+- **Decision**: The user's enable/disable choice per cuisine lives in its own `cuisine_preferences` table — one row per cuisine, absent row meaning "enabled", so only the choices actually made are stored. `content_packs.enabled` is a denormalised flag recomputed from the preferences whenever a preference changes or a manifest is registered: a pack is enabled when *any* of its cuisines is enabled.
+- **Alternatives**: Store the enablement as a flag on the pack row only, store a list of disabled cuisines in a single settings row, add a join table of pack-to-cuisine with an enabled column, keep the preference in the settings JSON
+- **Rationale**:
+  - The choice is made per *cuisine*, not per pack, so it must survive a pack being added, removed or re-registered. A flag on the pack row would lose the user's intent every time the catalogue changed
+  - An absent row meaning "enabled" keeps the table proportional to the user's actual choices rather than to the size of the catalogue
+  - A pack may declare several cuisines, so "the pack is enabled" is not a single cuisine's state — it is the disjunction over its cuisines. Storing that disjunction on the pack row makes the listing endpoint a cheap indexed query instead of a JSON parse per row, which is what the desktop and Android clients need
+  - The denormalised flag is derived state, so it is always recomputed from the source of truth and never written by hand
+- **Consequence**: The additive migration `d5b9c3e2f8a4` adds the table and the `enabled` column plus its index. `GET /content-packs?enabled_only=true` and the status surface honour the preference, and a pack registered after a cuisine was disabled is disabled from the start
+- **Date**: 2026-12-11
+- **Author**: Lead Architect
+
+### D031: The Start-Up Integrity Sweep Is an Explicit Service Call
+- **Decision**: The start-up integrity sweep is `ContentPackOrchestrator.verify_installed_packs(session)`. It is a plain method on the service layer, invoked by the client (or by an application lifespan hook) — never an import-time side effect and never a FastAPI dependency.
+- **Alternatives**: Run the sweep from a module-level import in the service layer, register it as an `on_event("startup")` handler inside the service module, run it from the FastAPI lifespan hook, run it as a scheduled background job
+- **Rationale**:
+  - D023 requires the service layer to stay free of framework dependencies. An import-time side effect would need a database session, and the only convenient way to get one is the framework's session dependency — which would put FastAPI into the service layer
+  - An import-time side effect is also hostile to testing and to the CLI: importing the module would mutate the database, so a test would have to import the module *before* preparing its fixtures
+  - The sweep needs a configured install root, which is deployment configuration rather than a code-level constant, so the caller has to supply the orchestrator anyway
+  - Exposing it as an endpoint as well as a method lets the desktop app trigger it explicitly at start-up and lets an operator re-run it on demand, which is what the audit trail wants
+- **Consequence**: `verify_installed_packs` takes a session and returns a `StartupVerificationReport`; the method is entirely local (it never touches a `PackSource`) and is idempotent — a pack that was already rolled back is no longer installed, so a second sweep does not re-rollback it. The desktop client calls it at start-up; `POST /api/v{1,2}/content-packs/startup-verification` exposes the same call over HTTP
+- **Date**: 2026-12-11
+- **Author**: Lead Architect

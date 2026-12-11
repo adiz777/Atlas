@@ -9,7 +9,7 @@
   - T005: Persistent agent memory, checkpoints, handoffs — COMPLETED
   - T006: CI/CD baseline — COMPLETED (superseded by T105; see T105 below)
 
-- **Phase 1 (Core Engine)**: IN_PROGRESS — T101-T107 complete, T108 next
+- **Phase 1 (Core Engine)**: COMPLETE — T101-T108 complete
   - T101: Python FastAPI Core Engine Scaffold — COMPLETE
   - T102: SQLite with FTS5 Database Schema — COMPLETE
   - T103: API Versioning and Contract Design — COMPLETE
@@ -17,11 +17,12 @@
   - T105: Production-Grade JWT Authentication and Repository Hardening — COMPLETE
   - T106: Content Service Layer and Content CRUD API — COMPLETE
   - T107: Content-Pack Manifest and Download Orchestration with Integrity Verification — COMPLETE
-  - T108: Content-Pack Update Detection and Startup Integrity Verification — PLANNED
+  - T108: Content-Pack Update Detection and Startup Integrity Verification — COMPLETE
 
 - **Phase 2–5**: PENDING
   - ROADMAP Phase 1 milestone M4 ("Basic content-pack CRUD API endpoints operational")
-    now passes; Phase 2 (Desktop Tauri 2) is unblocked and follows T108
+    passes and every Phase 1 exit criterion is met; **Phase 2 (Desktop Tauri 2) is
+    next** and starts with T201
   - Phase 3 (Android) ready to start after Phase 2 milestones
   - Phase 4 (Content Library) ready to start after Phase 3 milestones
   - Phase 5 (Home-Server optional) ready to start after Phase 4
@@ -29,8 +30,8 @@
 ## Git State
 - **Branch**: master
 - **Remote**: origin (https://github.com/adiz777/Atlas.git)
-- **Last commit**: `8dcaada` — "feat(T107): content pack manifest and download orchestration"
-- **Up to date**: yes — `8dcaada` is pushed to `origin/master` and the remote SHA is verified
+- **Last commit**: `e8cce0f` — "docs: record T107 commit and verified push state"
+- **Up to date**: yes — `e8cce0f` is pushed to `origin/master` and the remote SHA is verified
 - **Working tree**: clean at the time of writing
 
 ## What Exists Now (Phase 1 code)
@@ -60,7 +61,8 @@ atlas/
         content_packs.py    # router = build_content_packs_router("v2", include_extras=True)
     db/
       base.py              # engine, session dependency, FTS5 setup
-      models.py            # Content, User, RoleAssignment, ApiKey, RevokedToken, ContentPack
+      models.py            # Content, User, RoleAssignment, ApiKey, RevokedToken,
+                           #   ContentPack, CuisinePreference
     security/
       __init__.py
       schemas.py           # request/response wire contracts
@@ -69,16 +71,19 @@ atlas/
     services/
       __init__.py          # exports the content and content-pack service interfaces
       content.py           # persistence, validation, tags, pagination, FTS5 search
-      content_packs.py     # manifest validation, licences, state machine, orchestrator
+      content_packs.py     # manifest validation, licences, state machine,
+                           #   orchestrator, SemVer, update detection and plan,
+                           #   startup sweep, cuisine preferences
       pagination.py        # shared Page[T] dataclass
 migrations/
   env.py                   # env-aware Alembic environment
   versions/47f279b1d2cb_initial_schema.py
   versions/c4a8f2e1b7d3_content_packs.py
+  versions/d5b9c3e2f8a4_content_pack_updates.py
 tests/
   conftest.py, test_health.py, test_auth.py, test_api_keys.py,
   test_fts5.py, test_migrations.py, test_config.py, test_content.py,
-  test_content_packs.py
+  test_content_packs.py, test_content_pack_updates.py
 ```
 
 ## Authentication: Current Reality (T104 → T105)
@@ -147,35 +152,73 @@ existed at all. T105 replaced it with a real implementation:
   requires
 - One shared router serves v1 and v2; v2 adds `/content-packs/license-policy` only
 
-## Verification Snapshot (T107)
+## Content-Pack Update Surface: Current Reality (T108)
+
+- Version comparison follows **SemVer 2.0.0 precedence**, implemented in the
+  service layer (`parse_version`, `compare_versions`, `is_newer_version`):
+  `1.10.0` outranks `1.9.0`, a prerelease ranks below its release, build
+  metadata is ignored, and a malformed version is never treated as newer (D028)
+- `detect_update_candidates(session)` is **read-only**: it reports an installed
+  pack whose offered version is newer and mutates nothing, so an update can
+  never silently overwrite the installed record
+- `build_update_plan(session, pack_id)` returns the packs to handle and the
+  order to handle them in — **dependencies first**. A dependency that is absent
+  from the catalogue or not installed is surfaced in `missing_dependencies` and
+  blocks the plan; it is **never downloaded implicitly**. A dependency cycle is
+  reported as a blocked plan rather than recursed
+- An update re-enters the **same confirmation gate** as a first-time download:
+  `installed → confirmed`, and the install refuses to fetch until the
+  confirmation exists and belongs to the requesting user. The working version
+  stays usable until the new one has been verified
+- The start-up integrity sweep is `ContentPackOrchestrator.verify_installed_packs(session)`
+  — an **explicit service call**, never an import-time side effect, so the
+  service layer stays FastAPI-free (D031)
+- The sweep re-hashes the installed `pack.zip` through the existing
+  `verify_installed` rollback path. It touches **no `PackSource`**, so it is
+  offline, and it is **idempotent**: an already rolled-back pack is not rolled
+  back again, and one broken pack does not hide the others
+- The digest compared against is `installed_hash` — the digest of what is
+  actually on disk — not `expected_hash`, which describes the version on offer.
+  Registering a newer manifest therefore does not make a good installation look
+  corrupted (D029)
+- Per-cuisine enable/disable lives in the `cuisine_preferences` table (absent
+  row = enabled); `content_packs.enabled` is a denormalised flag recomputed
+  from the preferences on every change and on every registration. A pack is
+  enabled when *any* of its cuisines is enabled (D030)
+- The read-only status surface: `GET /content-packs/status`,
+  `GET /content-packs/{pack_id}/update-plan`, `GET /content-packs/cuisines`,
+  `PUT /content-packs/cuisines/{cuisine}` and
+  `POST /content-packs/startup-verification`. The static routes are registered
+  **before** `/content-packs/{pack_id}` so a fixed path cannot be shadowed
+- The additive migration `d5b9c3e2f8a4` adds `content_packs.installed_hash`,
+  `content_packs.enabled` (+ index) and the `cuisine_preferences` table, with a
+  working downgrade
+
+## Verification Snapshot (T108)
 | Gate | Command | Result |
 |------|---------|--------|
-| Tests + coverage | `pytest --cov=atlas` | **251 passed**, 90.71% coverage (threshold 70%) |
+| Tests + coverage | `pytest --cov=atlas` | **313 passed**, 92.12% coverage (threshold 70%) |
 | Lint | `ruff check .` | All checks passed |
-| Format | `ruff format --check .` | 60 files already formatted |
-| Types | `mypy atlas tests` | Success: no issues found in 38 source files |
+| Format | `ruff format --check .` | All files already formatted |
+| Types | `mypy atlas tests` | Success: no issues found in 39 source files |
 | Security | `bandit -c pyproject.toml -r atlas -q` | Exit 0, no issues |
-| Migrations | `alembic upgrade head` → `downgrade -1` → `upgrade head` | Clean round trip, head `c4a8f2e1b7d3` |
+| Migrations | `alembic upgrade head` → `downgrade -1` → `upgrade head` | Clean round trip, head `d5b9c3e2f8a4` |
 
 ## Agent Memory Files
 - `.agent-memory/CURRENT_STATE.md` — this file ✓
-- `.agent-memory/NEXT_ACTION.md` — ✅ Updated for T108
+- `.agent-memory/NEXT_ACTION.md` — ✅ Updated for T201
 - `.agent-memory/KNOWN_ISSUES.md` — ✅ I01, I02 and I03 resolved by T106
-- `CHECKPOINTS/` — ✅ checkpoint-T107-2026-12-11.md created
-- `HANDOFFS/opencode/` — ✅ handoff report for T107
+- `CHECKPOINTS/` — ✅ checkpoint-T108-2026-12-11.md created
+- `HANDOFFS/opencode/` — ✅ handoff report for T108
 
 ## Next Autonomous Task
-- **T108**: Content-Pack Update Detection and Startup Integrity Verification
-  - Version comparison against `installed_version` so a newer manifest is reported as
-    an update candidate rather than silently overwriting the installed record
-  - A dependency-aware update plan — missing dependencies are surfaced, never
-    downloaded implicitly
-  - Startup verification of every installed pack, through the existing rollback path,
-    offline and idempotent
-  - The update candidate is offered through the same confirmation gate as a
-    first-time download
-  - Per-cuisine enable/disable persisted and honoured by the listing endpoint
-  - A read-only "what is out of date / what is installed" surface for the clients
+- **T201**: Tauri 2 Project Scaffold (Phase 2 — Desktop)
+  - Scaffold the Tauri 2 application with the Rust and TypeScript configuration
+    the agreed technical baseline specifies
+  - Wire the desktop app to the local core engine over the versioned API
+  - Establish the shared API contract types the desktop and Android clients use
+  - The desktop client calls `verify_installed_packs` at start-up and drives the
+    confirmation gate through `POST /content-packs/{pack_id}/confirm`
 
 ## Author
 Lead Architect / OpenCode Agent Session

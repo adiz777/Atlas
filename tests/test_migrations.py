@@ -22,15 +22,22 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 #:
 #: Keep this in step with ``migrations/versions/`` — the migration chain is
 #: linear, so every additive revision becomes the new head.
-EXPECTED_HEAD_REVISION = "c4a8f2e1b7d3"
+EXPECTED_HEAD_REVISION = "d5b9c3e2f8a4"
 
 EXPECTED_TABLES = {
     "content",
     "content_packs",
+    "cuisine_preferences",
     "users",
     "role_assignments",
     "api_keys",
     "revoked_tokens",
+}
+
+#: Columns the T108 update-detection work adds to ``content_packs``.
+EXPECTED_CONTENT_PACK_COLUMNS = {
+    "installed_hash",
+    "enabled",
 }
 
 
@@ -113,6 +120,52 @@ def test_migrated_schema_has_required_indexes(migrated_database: Path) -> None:
     assert ("key_hash",) in api_key_indexes
     assert ("pack_id",) in pack_indexes
     assert ("state",) in pack_indexes
+    assert ("enabled",) in pack_indexes
+
+
+def test_migrated_schema_has_the_update_tracking_columns(
+    migrated_database: Path,
+) -> None:
+    """The T108 columns exist on content_packs after the migration."""
+    engine = create_engine(f"sqlite:///{migrated_database.as_posix()}")
+    try:
+        inspector = inspect(engine)
+        columns = {column["name"] for column in inspector.get_columns("content_packs")}
+        preference_columns = {
+            column["name"] for column in inspector.get_columns("cuisine_preferences")
+        }
+    finally:
+        engine.dispose()
+
+    assert EXPECTED_CONTENT_PACK_COLUMNS.issubset(columns)
+    assert {"cuisine", "enabled", "updated_at"}.issubset(preference_columns)
+
+
+def test_downgrade_one_revision_removes_the_t108_additions(tmp_path: Path) -> None:
+    """Rolling the T108 revision back removes only what it added."""
+    database_path = tmp_path / "downgrade-one-test.db"
+
+    upgrade = _run_alembic(database_path, "upgrade", "head")
+    assert upgrade.returncode == 0, upgrade.stderr
+
+    downgrade = _run_alembic(database_path, "downgrade", "-1")
+    assert downgrade.returncode == 0, downgrade.stderr
+
+    engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+    try:
+        inspector = inspect(engine)
+        tables = set(inspector.get_table_names())
+        columns = {column["name"] for column in inspector.get_columns("content_packs")}
+    finally:
+        engine.dispose()
+
+    assert "cuisine_preferences" not in tables
+    assert "content_packs" in tables
+    assert not EXPECTED_CONTENT_PACK_COLUMNS & columns
+
+    # The revision can be re-applied cleanly.
+    re_upgrade = _run_alembic(database_path, "upgrade", "head")
+    assert re_upgrade.returncode == 0, re_upgrade.stderr
 
 
 def test_downgrade_removes_everything(tmp_path: Path) -> None:

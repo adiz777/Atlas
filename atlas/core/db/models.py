@@ -9,6 +9,7 @@ This module defines the persistence layer entities:
 * :class:`RevokedToken` — JWT identifiers invalidated on logout.
 * :class:`ContentPack` — content-pack manifests, lifecycle state and the
   metadata needed to verify and roll back an installed pack.
+* :class:`CuisinePreference` — the user's per-cuisine enable/disable choice.
 
 Passwords are stored exclusively as bcrypt hashes. The plaintext password is
 never persisted, logged, or returned by any API response.
@@ -439,6 +440,16 @@ class ContentPack(SQLModel, table=True):
         max_length=64,
         description="SHA-256 digest observed during the last verification",
     )
+    installed_hash: str | None = Field(
+        default=None,
+        max_length=64,
+        description=(
+            "SHA-256 digest of the archive that is actually installed. It is "
+            "recorded separately from 'expected_hash' so that registering a "
+            "newer manifest does not change what the installed files must "
+            "match (D029)."
+        ),
+    )
 
     state: str = Field(
         default="discovered",
@@ -471,6 +482,15 @@ class ContentPack(SQLModel, table=True):
         max_length=32,
         description="ISO 8601 release date declared by the manifest",
     )
+    enabled: bool = Field(
+        default=True,
+        index=True,
+        description=(
+            "Whether the pack is enabled. A pack is enabled while at least "
+            "one of its cuisines is enabled; the per-cuisine preference "
+            "itself is stored in the cuisine_preferences table (D030)."
+        ),
+    )
 
     confirmed_by: int | None = Field(
         default=None,
@@ -496,3 +516,36 @@ class ContentPack(SQLModel, table=True):
 
     def __repr__(self) -> str:
         return f"<ContentPack(pack_id='{self.pack_id}', state='{self.state}')>"
+
+
+class CuisinePreference(SQLModel, table=True):
+    """The user's per-cuisine enable/disable preference.
+
+    Maps to the ``cuisine_preferences`` table. ``ARCHITECTURE.md`` lets a
+    user enable or disable an entire cuisine category; a pack may declare
+    more than one cuisine, so the preference is stored per cuisine rather
+    than per pack. A cuisine with no row here is enabled — the table records
+    only the choices the user has actually made (D030).
+
+    The pack-level ``ContentPack.enabled`` flag is the denormalised result of
+    these preferences: a pack is enabled while at least one of its cuisines
+    is enabled. It is recomputed whenever a preference changes and whenever
+    a manifest is registered, so the catalogue listing can filter on it
+    without a join.
+    """
+
+    __tablename__ = "cuisine_preferences"
+
+    cuisine: str = Field(
+        primary_key=True,
+        max_length=64,
+        description="Normalised cuisine name",
+    )
+    enabled: bool = Field(
+        default=True,
+        description="Whether packs of this cuisine are offered to the user",
+    )
+    updated_at: datetime | None = Field(default_factory=utcnow)
+
+    def __repr__(self) -> str:
+        return f"<CuisinePreference(cuisine='{self.cuisine}', enabled={self.enabled})>"

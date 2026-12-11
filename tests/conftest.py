@@ -34,6 +34,7 @@ from atlas.core.db.models import (  # noqa: E402
     ApiKey,
     Content,
     ContentPack,
+    CuisinePreference,
     RevokedToken,
     RoleAssignment,
     User,
@@ -56,7 +57,15 @@ def _purge_database(session: Session) -> None:
     ``ContentPack`` is purged before ``User`` because the pack row holds a
     foreign key to the user that confirmed its download.
     """
-    for model in (RevokedToken, ApiKey, RoleAssignment, ContentPack, User, Content):
+    for model in (
+        RevokedToken,
+        ApiKey,
+        RoleAssignment,
+        ContentPack,
+        CuisinePreference,
+        User,
+        Content,
+    ):
         session.exec(delete(model))
     session.commit()
 

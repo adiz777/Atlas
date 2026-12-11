@@ -7,7 +7,7 @@
 - Git repository initialized ✓
 - Core documentation created ✓
 - Phase 0 research complete ✓
-- Phase 1 core engine: T101-T107 complete, T108 next ✓
+- Phase 1 core engine: T101-T108 complete, Phase 2 (desktop) next ✓
 
 ### Completed Work
 - [x] Workspace directory inspection and initialization
@@ -16,7 +16,7 @@
 - [x] AGENTS.md created with permanent development instructions
 - [x] PROJECT_STATUS.md created with phase tracking
 - [x] ARCHITECTURE.md created with modular monolith design
-- [x] DECISIONS.md created with key architectural decisions recorded (D001-D027)
+- [x] DECISIONS.md created with key architectural decisions recorded (D001-D031)
 - [x] TASK_QUEUE.md created with prioritized task queue for all phases
 - [x] Initial commit pushed to GitHub origin master
 - [x] T001: Research Project NOMAD — evaluation complete
@@ -100,20 +100,33 @@
   - Additive Alembic migration `c4a8f2e1b7d3` adds the `content_packs` table and its indexes, with a working downgrade ✓
   - Pack installation layout resolved to `content/packs/[id]/` with the cuisine kept as metadata (D024) ✓
   - 251 tests passing; 90.71% statement coverage on `atlas` ✓
+- [x] T108: Content-Pack Update Detection and Startup Integrity Verification — COMPLETE
+  - Version comparison follows SemVer 2.0.0 precedence, so `1.10.0` outranks `1.9.0`; a prerelease ranks below its release and build metadata is ignored (D028) ✓
+  - `detect_update_candidates` reports an installed pack whose offered version is newer — entirely read-only, it never mutates the catalogue and never downloads anything ✓
+  - `build_update_plan` returns the packs to handle and the order to handle them in, dependencies first; a dependency that is absent or uninstalled is surfaced in `missing_dependencies` and blocks the plan — it is never downloaded implicitly, and a dependency cycle is reported rather than recursed ✓
+  - The start-up integrity sweep is `ContentPackOrchestrator.verify_installed_packs(session)` — an explicit service call, never an import-time side effect, so the service layer stays FastAPI-free (D031) ✓
+  - The sweep re-hashes the installed `pack.zip` through the existing `verify_installed` rollback path; a corrupted pack is removed, marked `corrupted` and logged with pack id, expected hash, actual hash and timestamp ✓
+  - The sweep is entirely local — it touches no `PackSource` — so it works while offline, and it is idempotent: an already rolled-back pack is not rolled back again, and one broken pack does not hide the others ✓
+  - The digest compared against is `installed_hash` (the digest of what is actually on disk), not `expected_hash` (the version on offer), so registering a newer manifest does not make a good installation look corrupted (D029) ✓
+  - An update re-enters the same confirmation gate as a first-time download: `installed → confirmed`, and the install refuses to fetch until the confirmation exists and belongs to the requesting user; the working version stays usable meanwhile ✓
+  - Per-cuisine enable/disable persisted in a `cuisine_preferences` table (absent row = enabled); `content_packs.enabled` is recomputed from the preferences and `?enabled_only=true` filters the listing (D030) ✓
+  - Read-only status surface added: `GET /content-packs/status`, `GET /content-packs/{pack_id}/update-plan`, `GET /content-packs/cuisines`, `PUT /content-packs/cuisines/{cuisine}` and `POST /content-packs/startup-verification`; the static routes are registered before `/{pack_id}` so they cannot be shadowed ✓
+  - Additive Alembic migration `d5b9c3e2f8a4` adds `content_packs.installed_hash`, `content_packs.enabled` (+ index) and the `cuisine_preferences` table, with a working downgrade ✓
+  - 313 tests passing; 92.12% statement coverage on `atlas` ✓
 
-### Verification Snapshot (T107)
+### Verification Snapshot (T108)
 | Gate | Command | Result |
 |------|---------|--------|
-| Tests + coverage | `pytest --cov=atlas` | **251 passed**, 90.71% coverage (threshold 70%) |
+| Tests + coverage | `pytest --cov=atlas` | **313 passed**, 92.12% coverage (threshold 70%) |
 | Lint | `ruff check .` | All checks passed |
-| Format | `ruff format --check .` | 60 files already formatted |
-| Types | `mypy atlas tests` | Success: no issues found in 38 source files |
+| Format | `ruff format --check .` | All files already formatted |
+| Types | `mypy atlas tests` | Success: no issues found in 39 source files |
 | Security | `bandit -c pyproject.toml -r atlas -q` | Exit 0, no issues |
-| Migrations | `alembic upgrade head` → `downgrade -1` → `upgrade head` | Clean round trip, head `c4a8f2e1b7d3` |
+| Migrations | `alembic upgrade head` → `downgrade -1` → `upgrade head` | Clean round trip, head `d5b9c3e2f8a4` |
 
 ### Blockers / Decisions Needing Review
-- None. No approval-required actions are outstanding for T101-T107.
+- None. No approval-required actions are outstanding for T101-T108.
 
 ### Next Steps (Phase 1)
-1. **T108**: Content-Pack Update Detection and Startup Integrity Verification — PLANNED — the update workflow and the startup re-verification rule from `ARCHITECTURE.md`
-2. Phase 2 (Desktop Tauri 2) starts once Phase 1 milestones M1-M4 pass — M4 now passes, so T201 follows T108
+1. **Phase 2 (Desktop Tauri 2)**: T201 — Tauri 2 Project Scaffold. All Phase 1 milestones M1-M4 pass, so Phase 2 is unblocked
+2. The desktop client calls `verify_installed_packs` at start-up and drives the confirmation gate through `POST /content-packs/{pack_id}/confirm` (T202 and the Phase 2 UI follow T201)

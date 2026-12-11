@@ -222,6 +222,23 @@ The content-pack download workflow is user-initiated and follows these steps:
   5. Log event with pack ID, expected hash, actual hash, timestamp
   6. Continue operation without the failed pack — user can re-download later
 
+The sweep is implemented as `ContentPackOrchestrator.verify_installed_packs(session)`
+(D031). It is an explicit service call — never an import-time side effect — so the
+service layer stays free of framework dependencies. The client invokes it at
+start-up; `POST /api/v{1,2}/content-packs/startup-verification` exposes the same
+call over HTTP so an operator can re-run it on demand.
+
+The digest the sweep compares against is the one recorded when the pack was
+installed (`content_packs.installed_hash`), not the digest of the version
+currently on offer (`expected_hash`). Registering a newer manifest therefore
+does not make a good installation look corrupted (D029).
+
+The sweep is entirely local: it re-hashes the installed `pack.zip` and never
+touches a pack source, so it works while offline. It is idempotent — a pack
+that has already been rolled back is no longer installed, so a second sweep
+does not roll it back again. A failure in one pack does not stop the sweep:
+the remaining packs are still verified and the report lists every result.
+
 ### Rollback Procedure on Verification Failure
 
 When integrity verification fails at any point (download, installation, or runtime re-verification):
@@ -270,6 +287,11 @@ content/
 - Users can enable/disable entire cuisine categories — the cuisine is a field of
   the manifest (`cuisines`) and an indexed column of the `content_packs` table,
   so the grouping is a query rather than a directory name
+- The user's per-cuisine choice is persisted in the `cuisine_preferences`
+  table, one row per cuisine; an absent row means the cuisine is enabled. The
+  denormalised `content_packs.enabled` flag is recomputed from the preferences
+  whenever a preference changes or a manifest is registered, and a pack is
+  enabled when *any* of its cuisines is enabled (D030)
 - A pack may declare more than one cuisine, so it cannot be filed under a single
   cuisine directory
 - Dependencies between packs of different cuisines are tracked in the manifest
@@ -286,6 +308,28 @@ content/
 4. **Download**: Enter the download workflow (steps 4-7 above)
 5. **Replace**: On successful verification, replace old pack files with new
 6. **Rollback on Failure**: If verification fails during update, invoke the rollback procedure
+
+Steps 1 and 2 are implemented in the core engine. The comparison follows SemVer
+2.0.0 precedence, so `1.10.0` is correctly recognised as newer than `1.9.0` and
+a prerelease ranks below its release (D028). An installed pack whose offered
+version is newer is reported as an **update candidate** by
+`detect_update_candidates`, which is entirely read-only: it never mutates the
+catalogue and never downloads anything.
+
+Step 3 reuses the confirmation gate from the download workflow verbatim. The
+`installed → confirmed` transition is legal, so confirming an update moves the
+pack back into the `confirmed` state and the install path refuses to fetch a
+single byte until that confirmation exists and belongs to the requesting user.
+The installed pack stays usable in the meantime — the update does not remove
+the working version before the new one has been verified.
+
+A dependency-aware plan is available for any pack:
+`build_update_plan(session, pack_id)` returns the packs that have to be handled
+and the order they have to be handled in, dependencies first. A dependency that
+is not in the catalogue, or that is not installed, is **surfaced** in
+`missing_dependencies` and blocks the plan — it is never downloaded
+implicitly. A dependency cycle is reported as a blocked plan rather than
+recursing.
 
 ### License Verification Before Integration (D012)
 
@@ -304,7 +348,7 @@ identifier is canonicalised, the pack is classified as `allowed`,
 recorded. An unknown identifier is rejected outright rather than offered for
 review.
 
-### Content-Pack Surface as Implemented (T107)
+### Content-Pack Surface as Implemented (T107 + T108)
 
 The core engine exposes the pack lifecycle over the versioned API. One shared
 router implementation serves both versions, so v1 and v2 can only differ by
@@ -312,7 +356,7 @@ additions (D023):
 
 | Endpoint | Method | Role | Purpose |
 |----------|--------|------|---------|
-| `/content-packs` | GET | authenticated | List packs — paginated, filterable by state and cuisine, with `?fields=` selection |
+| `/content-packs` | GET | authenticated | List packs — paginated, filterable by state, cuisine and `?enabled_only=`, with `?fields=` selection |
 | `/content-packs/{pack_id}` | GET | authenticated | Read one pack, including its licence, attribution and sizes |
 | `/content-packs` | POST | admin | Register or refresh a manifest — validation and licence assessment happen here |
 | `/content-packs/{pack_id}/confirm` | POST | authenticated | The user confirmation gate — records the confirming user |
@@ -326,6 +370,19 @@ additions (D023):
 | `/content-packs/{pack_id}` | DELETE | authenticated | Remove the installed pack from disk and mark it removed |
 | `/content-packs/{pack_id}/attribution` | PUT | admin | Record the attribution text for the pack |
 | `/content-packs/license-policy` | GET | authenticated | **v2 only** — the curated SPDX catalogue and its assessment |
+| `/content-packs/status` | GET | authenticated | **T108** — the read-only "what is installed / what is out of date" surface |
+| `/content-packs/{pack_id}/update-plan` | GET | authenticated | **T108** — the dependency-aware update plan for one pack |
+| `/content-packs/cuisines` | GET | authenticated | **T108** — every known cuisine with its enable state and pack count |
+| `/content-packs/cuisines/{cuisine}` | PUT | authenticated | **T108** — enable or disable a whole cuisine category |
+| `/content-packs/startup-verification` | POST | authenticated | **T108** — run the local start-up integrity sweep |
+
+The static routes (`/status`, `/cuisines`, `/cuisines/{cuisine}`,
+`/startup-verification`) are registered **before** `/content-packs/{pack_id}`,
+so a fixed path is never shadowed by the path parameter.
+
+The status surface is read-only and local: it assembles the installed versions
+and the update candidates from the catalogue alone, so it is available offline
+and downloads nothing. The update plan is likewise read-only.
 
 The installation path is transport-agnostic and local by default (D026): the
 core engine ships only a local-mirror transport, and with no source configured

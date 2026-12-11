@@ -223,21 +223,21 @@ Phase 1 tasks are ordered by dependency — each task builds on the previous.
 - **Status**: COMPLETE
 - **Tags**: content-packs, download, integrity, sha256, rollback, offline-first, spdx, atomic-install
 
-### T108: Content-Pack Update Detection and Startup Integrity Verification — PLANNED
+### T108: Content-Pack Update Detection and Startup Integrity Verification — COMPLETE
 - **Description**: Close the remaining Phase 1 gaps in the content-pack lifecycle: the update workflow (`ARCHITECTURE.md` "Content Pack Update Workflow" steps 1-2) and the startup re-verification rule ("On every app start-up, each installed pack's hash is re-verified"). T107 delivered the download, verification and installation machinery; T108 delivers the automatic discovery of *newer* versions and the periodic sweep that keeps installed packs trustworthy.
 - **Dependencies**: T107 complete (orchestrator, state machine, manifest validation and the atomic install are in place)
 - **Acceptance Criteria**:
-  - Version comparison against the installed version, so an offered manifest newer than `installed_version` is reported as an update candidate rather than silently overwriting the installed record
-  - A dependency-aware update plan: the packs a candidate depends on are listed and ordered, and a dependency that is not installed is surfaced rather than downloaded implicitly
-  - Startup verification of every installed pack, executed through the existing rollback path so a corrupted pack is removed and the failure logged with pack ID, expected hash, actual hash and timestamp
-  - Startup verification is idempotent and offline — it never reaches out to a network source
-  - The update candidate is offered through the same confirmation gate as a first-time download: no update begins without a confirmed request
-  - Per-cuisine enable/disable persisted and honoured by the listing endpoint
-  - A read-only "what is out of date / what is installed" surface for the desktop and Android clients
-  - Full suite, lint, type and security gates green
+  - Version comparison against the installed version, so an offered manifest newer than `installed_version` is reported as an update candidate rather than silently overwriting the installed record ✓ (SemVer 2.0.0 precedence in the service layer — `1.10.0` outranks `1.9.0`; a malformed version is never treated as newer — D028)
+  - A dependency-aware update plan: the packs a candidate depends on are listed and ordered, and a dependency that is not installed is surfaced rather than downloaded implicitly ✓ (dependencies first; a missing dependency is reported in `missing_dependencies` and blocks the plan; a cycle is reported rather than recursed)
+  - Startup verification of every installed pack, executed through the existing rollback path so a corrupted pack is removed and the failure logged with pack ID, expected hash, actual hash and timestamp ✓ (`verify_installed_packs` re-hashes the installed archive through the existing `verify_installed` rollback path; the audit record carries the pack id, expected hash, actual hash and timestamp)
+  - Startup verification is idempotent and offline — it never reaches out to a network source ✓ (the sweep touches no `PackSource`; an already rolled-back pack is not rolled back again; one broken pack does not hide the others)
+  - The update candidate is offered through the same confirmation gate as a first-time download: no update begins without a confirmed request ✓ (`installed → confirmed` re-enters the gate; the install refuses to fetch until the confirmation exists and belongs to the requesting user; the working version stays usable meanwhile)
+  - Per-cuisine enable/disable persisted and honoured by the listing endpoint ✓ (a `cuisine_preferences` table holds the choice; `content_packs.enabled` is recomputed from it; `?enabled_only=true` filters the listing — D030)
+  - A read-only "what is out of date / what is installed" surface for the desktop and Android clients ✓ (`GET /content-packs/status`, `GET /content-packs/{pack_id}/update-plan`, `GET /content-packs/cuisines`; all local and download-free)
+  - Full suite, lint, type and security gates green ✓ (313 tests, 92.12% coverage; additive migration `d5b9c3e2f8a4` with a working downgrade)
 - **Owner**: Lead Architect / Backend Engineer
-- **Status**: PLANNED
-- **Tags**: content-packs, updates, startup, integrity, dependencies, offline-first
+- **Status**: COMPLETE
+- **Tags**: content-packs, updates, startup, integrity, dependencies, offline-first, semver, cuisine-preferences
 
 ---
 

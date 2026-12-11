@@ -14,6 +14,14 @@ No active known issues. All T001-T006 tasks completed successfully.
 | I20 | The core engine has no network transport for content packs, so a pack can only be downloaded from a local mirror | Open (by design) | `ATLAS_CONTENT_PACK_SOURCE` points at a mirror directory; with it unset every download is refused with `ERR_PACK_SOURCE_UNAVAILABLE` rather than reaching the network (D026). A network transport belongs in the desktop app or a home-server deployment, not in the core engine. Until one exists, updating a pack requires the operator to stage the archive in the mirror. |
 | I21 | The `ARCHITECTURE.md` and `ROADMAP.md` pack layouts disagreed with each other (`content/packs/<cuisine>/` vs `content/packs/[id]/`) | Resolved | T107 implemented `content/packs/<pack_id>/` — the layout the normative Download Workflow and Rollback Procedure sections specify — and corrected both documents (D024). The per-cuisine grouping is now a query over the indexed `cuisines` column, not a directory name. |
 
+### Resolved in T108
+| ID | Issue | Status | Resolution |
+|----|-------|--------|------------|
+| I25 | A lexicographic version comparison would rank `1.9.0` above `1.10.0`, hiding a real update | Resolved | T108 implemented a SemVer 2.0.0 comparison in the service layer — numeric components numerically, prerelease identifiers by SemVer §11 precedence, build metadata ignored — and a malformed version is never treated as newer (D028). Ten precedence pairs are covered by a parameterised test. |
+| I26 | The manifest hash (`expected_hash`) describes the version on offer, so registering a newer manifest would make the start-up sweep declare a good installation corrupted and delete it | Resolved | T108 added `content_packs.installed_hash`, which records the digest of the archive actually on disk. The sweep compares the file against `installed_hash`, never against `expected_hash` (D029). A test registers a newer manifest over a good installation and proves the sweep still accepts it. |
+| I27 | The per-cuisine enable/disable had nowhere to live — a flag on the pack row would lose the user's choice whenever the catalogue changed | Resolved | T108 added the `cuisine_preferences` table (one row per cuisine, absent row = enabled) and a denormalised `content_packs.enabled` flag recomputed from the preferences on every change and on every registration (D030). |
+| I28 | The engine had no start-up lifecycle hook, so the "re-verify every installed pack on start-up" rule had no natural home — and an import-time side effect would have put FastAPI into the service layer | Resolved | T108 made the sweep an explicit service call, `ContentPackOrchestrator.verify_installed_packs(session)`, and exposed the same call over `POST /content-packs/startup-verification` (D031). The desktop client invokes it at start-up. The sweep is local, idempotent and routes a tampered pack through the existing rollback path. |
+
 ### Resolved in T107
 | ID | Issue | Status | Resolution |
 |----|-------|--------|------------|
@@ -53,6 +61,8 @@ No active known issues. All T001-T006 tasks completed successfully.
 | R02 | Alembic migration conflicts | Assumed | Squash migrations; squash branches before merge; keep migration history clean |
 | R12 | A shared signing key across desktop and mobile clients | Assumed | The desktop and Android clients talk to the local core service, so the key never leaves the machine. Revisit when a remote tier is added. |
 | R13 | HS256 key distribution if a home-server tier is added | Assumed | Re-evaluate RS256/EdDSA at that point; recorded as an open question in D013. |
+| R14 | The desktop client is responsible for invoking the start-up integrity sweep — if it forgets, installed packs are not re-verified on start-up | Assumed (new in T108) | The sweep is a plain service method and is also exposed as `POST /content-packs/startup-verification`, so it can be triggered from a Tauri start-up hook, an application lifespan hook or an operator. T201 wires the desktop client to call it at start-up; until then the core engine has no automatic trigger. |
+| R15 | The update plan is advisory — it reports the order but does not enforce it, so a client could install a pack before its dependency | Assumed (new in T108) | The plan surfaces the missing dependency and marks the plan `blocked`, and the pack's manifest still declares its dependencies. Enforcing the ordering in the install path is deferred until a client actually executes a plan; recorded here so it is not lost. |
 
 ## Phase 2 (Desktop Tauri 2 + React) — Assumed Risks
 
